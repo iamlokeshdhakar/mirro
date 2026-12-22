@@ -30,6 +30,8 @@ export const styleSchema = z.object({
   // Connectors only.
   route: z.enum(["straight", "elbow"]).optional(),
   arrow: z.enum(["none", "end", "both"]).optional(),
+  /** Where the text sits on the line. */
+  labelAt: z.enum(["start", "middle", "end"]).optional(),
 });
 export type ObjectStyle = z.infer<typeof styleSchema>;
 

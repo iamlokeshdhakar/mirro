@@ -82,6 +82,36 @@ it("turns a diagram into connected board objects", () => {
   expect(find("HTTP").w).toBe(320); // from the edge of one box to the edge of the other
 });
 
+it("makes one connector of arrows there and back, and keeps texts apart", () => {
+  const node = (id: string, x: number) => ({
+    id,
+    type: "rect" as const,
+    label: id,
+    x,
+    y: 0,
+    w: 180,
+    h: 90,
+  });
+  const edge = (source: string, target: string, label: string) => ({
+    id: label,
+    source,
+    target,
+    label,
+  });
+  const nodes = [node("reader", 0), node("desk", 500), node("stock", 1000)];
+  const edges = [
+    edge("stock", "desk", "count"),
+    edge("reader", "desk", "asks"),
+    edge("desk", "reader", "answers"),
+  ];
+  const plan = planDiagram({ nodes, edges }, [], "job");
+  const connectors = plan.map((p) => p.input).filter((o) => o.type === "connector");
+  expect(connectors.map((c) => [c.text, c.style])).toEqual([
+    ["asks / answers", { route: "elbow", arrow: "both", labelAt: "middle" }],
+    ["count", { route: "elbow", arrow: "end", labelAt: "start" }],
+  ]);
+});
+
 it("marks suggestions in the exported summary", () => {
   const summary: SummaryResult = {
     summary: "Fine.",

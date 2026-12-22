@@ -20,29 +20,30 @@ A real-time collaborative whiteboard with an AI facilitator. Many people edit on
 
 Only what works and has been tested counts as done.
 
-| Feature                                                                | Status                                                                                                                                  |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Evaluation API: session, create, read, update and delete objects       | Done, tested with 100 creations at once                                                                                                 |
-| REST and browser changes meet in one document                          | Done                                                                                                                                    |
-| Live cursors, selections and presence                                  | Done                                                                                                                                    |
-| Offline editing that merges when back online                           | Done, also across a reload while offline                                                                                                |
-| Changes survive a crash of the realtime service                        | Done, tested by killing the process                                                                                                     |
-| Notes, shapes, text, frames, connectors, undo and redo, copy and paste | Done                                                                                                                                    |
-| Accounts, guests, workspaces, dashboard, invitations                   | Done                                                                                                                                    |
-| Owner, editor, commenter and viewer roles, checked on the server       | Done                                                                                                                                    |
-| Comments                                                               | Done                                                                                                                                    |
-| AI clustering, diagrams and summaries                                  | Built, tested with a stand-in for the model. **No real model has answered yet**: on the live link the free model was too busy           |
-| Landing page with a demo of the sync                                   | Done                                                                                                                                    |
-| Phones and tablets                                                     | Tested in a simulated phone. **Not tried on a real one**                                                                                |
-| Waking up a server that slept                                          | Done, tested with stand-ins for the host's answers                                                                                      |
-| Load: 100 people on 10 boards, 1,000 objects on one                    | Done on one machine, without errors: [numbers](docs/TEST_REPORT.md)                                                                     |
-| Deployment on free plans                                               | Live since 22 December 2026. [What was checked there](docs/TEST_REPORT.md#on-the-live-link), and [how to repeat it](docs/DEPLOYMENT.md) |
+| Feature                                                                | Status                                                                                                                                                              |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Evaluation API: session, create, read, update and delete objects       | Done, tested with 100 creations at once                                                                                                                             |
+| REST and browser changes meet in one document                          | Done                                                                                                                                                                |
+| Live cursors, selections and presence                                  | Done                                                                                                                                                                |
+| Offline editing that merges when back online                           | Done, also across a reload while offline                                                                                                                            |
+| Changes survive a crash of the realtime service                        | Done, tested by killing the process                                                                                                                                 |
+| Notes, shapes, text, frames, connectors, undo and redo, copy and paste | Done                                                                                                                                                                |
+| Accounts, guests, workspaces, dashboard, invitations                   | Done                                                                                                                                                                |
+| Owner, editor, commenter and viewer roles, checked on the server       | Done                                                                                                                                                                |
+| Comments                                                               | Done                                                                                                                                                                |
+| AI clustering, diagrams and summaries                                  | Done. With a real model on the live link, 4 of 4 requests worked: [what came back](docs/TEST_REPORT.md#the-ai-with-a-real-model). A free plan can still be too busy |
+| Landing page with a demo of the sync                                   | Done                                                                                                                                                                |
+| Phones and tablets                                                     | Tested in a simulated phone. **Not tried on a real one**                                                                                                            |
+| Waking up a server that slept                                          | Done, tested with stand-ins for the host's answers                                                                                                                  |
+| Load: 100 people on 10 boards, 1,000 objects on one                    | Done on one machine, without errors: [numbers](docs/TEST_REPORT.md)                                                                                                 |
+| Deployment on free plans                                               | Live since 22 December 2026. [What was checked there](docs/TEST_REPORT.md#on-the-live-link), and [how to repeat it](docs/DEPLOYMENT.md)                             |
 
 ### Known limits
 
 - The free server sleeps after 15 minutes without a visitor. The first request then takes about a minute.
 - It has a tenth of a processor. 100 objects created at the same moment are all stored after 3 to 10 seconds.
 - One process holds all live boards. Dividing boards over several processes is designed but [not built](ARCHITECTURE.md#13-scaling).
+- The AI's text can be wrong or too coarse. It is only a proposal until somebody applies it.
 - When two people drag the same object at once, one of the two positions wins, the same on every screen.
 - No mail is sent: no address check, no password reset. Invitations are links to pass on.
 - The search on the dashboard finds titles, not what is on a board.

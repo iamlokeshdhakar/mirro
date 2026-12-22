@@ -158,7 +158,7 @@ The path of one request:
 
 - Notes go out under short names, `n1`, `n2` and so on. Only a name we handed out can be turned back into a real id, so an invented one is caught.
 - A note may be in one group only. The notes that are left over are worked out by us, so none can go missing.
-- An arrow has to join two boxes that exist. If boxes overlap, `layout.ts` places all of them again.
+- An arrow has to join two boxes that exist. If boxes overlap or stand too close for the arrows' texts, `layout.ts` places all of them again: each box one column after the last box that points to it. Arrows that lead back are left out of that count, or a circle would have no first column.
 - A decision has to name the note that states it. An owner has to be written in a note that the task comes from, or else the owner becomes "nobody".
 
 A bad answer isn't repaired. It is thrown away and asked for again, because an answer that is wrong in one place can't be trusted in the others.
@@ -173,7 +173,7 @@ A bad answer isn't repaired. It is thrown away and asked for again, because an a
 
 **Rejected:** a framework such as LangChain or the Vercel AI SDK. Each provider needs about 60 lines here. The hard part is checking the answers, and no framework knows what a valid answer is for a board.
 
-**What is not tested:** how good a real model's answers are. The tests use a stand-in for the model (`tests/doubles/fake-model.ts`) that returns prepared answers, good and bad. Everything around it is real.
+**What is only tested by hand:** how good a real model's answers are. Four requests on the live link worked, and the diagrams among them showed what to improve ([results](TEST_REPORT.md#the-ai-with-a-real-model)). The automated tests use a stand-in for the model (`tests/doubles/fake-model.ts`) that returns prepared answers, good and bad. Everything around it is real.
 
 ## 10. What was tested under load, and what is the limit?
 

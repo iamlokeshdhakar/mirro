@@ -36,6 +36,20 @@ function sideFacing(rect: Rect, to: Point): Side {
   return dy > 0 ? "bottom" : "top";
 }
 
+/** Between boxes, an elbow needs this much room to bend. */
+const ROOM_FOR_ELBOW = 40;
+const MAX_BEFORE_TURN = 100;
+
+/**
+ * Boxes side by side are joined through the gap between them, also when one stands much lower.
+ * Leaving through the bottom instead would lead the line across the boxes in that column.
+ */
+function sidesAcrossGap(from: Rect, to: Rect): [Side, Side] | null {
+  if (to.x - (from.x + from.w) >= ROOM_FOR_ELBOW) return ["right", "left"];
+  if (from.x - (to.x + to.w) >= ROOM_FOR_ELBOW) return ["left", "right"];
+  return null;
+}
+
 function sideMiddle(rect: Rect, side: Side): Point {
   const c = center(rect);
   if (side === "left") return { x: rect.x, y: c.y };
@@ -70,9 +84,10 @@ export function connectorPoints(
     ];
   }
 
-  const startSide = source ? sideFacing(source, towardsEnd) : null;
+  const sides = source && target ? sidesAcrossGap(source, target) : null;
+  const startSide = sides?.[0] ?? (source ? sideFacing(source, towardsEnd) : null);
   const start = source && startSide ? sideMiddle(source, startSide) : freeStart;
-  const endSide = target ? sideFacing(target, towardsStart) : null;
+  const endSide = sides?.[1] ?? (target ? sideFacing(target, towardsStart) : null);
   const end = target && endSide ? sideMiddle(target, endSide) : freeEnd;
 
   const isHorizontal = (side: Side | null) =>
@@ -83,7 +98,9 @@ export function connectorPoints(
   const arrivesSideways = isHorizontal(endSide);
 
   if (leavesSideways && arrivesSideways) {
-    const mid = (start.x + end.x) / 2;
+    // Turns early on a long way, before the boxes that may stand in between.
+    const half = (end.x - start.x) / 2;
+    const mid = start.x + Math.sign(half) * Math.min(Math.abs(half), MAX_BEFORE_TURN);
     return [start, { x: mid, y: start.y }, { x: mid, y: end.y }, end];
   }
   if (!leavesSideways && !arrivesSideways) {

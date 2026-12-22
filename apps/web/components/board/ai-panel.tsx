@@ -14,7 +14,7 @@ import { ArrowLeft, Copy, Download, Group, ListChecks, LoaderCircle, Workflow } 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { api, messageOf } from "@/lib/api";
-import { planClusters, planDiagram, summaryToMarkdown } from "@/lib/board/ai-apply";
+import { linksOf, planClusters, planDiagram, summaryToMarkdown } from "@/lib/board/ai-apply";
 import { useUi } from "@/lib/board/ui-store";
 import { timeAgo } from "@/lib/time";
 import { toast } from "@/lib/toast";
@@ -461,7 +461,7 @@ function Diagram({ result, jobId }: { result: DiagramResult; jobId: string }) {
         ))}
       </svg>
       <p className="text-sm text-muted-foreground">
-        {result.nodes.length} shapes and {result.edges.length} connectors.
+        {result.nodes.length} shapes and {linksOf(result).length} connectors.
       </p>
       {canEdit && (
         <Button className="w-full" size="lg" onClick={apply}>

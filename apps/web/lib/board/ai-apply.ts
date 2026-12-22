@@ -72,6 +72,22 @@ export function planClusters(
   return change;
 }
 
+/** The connectors of a diagram. Arrows there and back share a line, so they become one of both. */
+export function linksOf({ edges }: DiagramResult) {
+  type Link = { source: string; target: string; label: string; arrow: "end" | "both" };
+  const links: Link[] = [];
+  for (const { source, target, label } of edges) {
+    const there = links.find((l) => l.source === target && l.target === source);
+    if (there) {
+      there.arrow = "both";
+      there.label = [there.label, label].filter(Boolean).join(" / ");
+    } else {
+      links.push({ source, target, label, arrow: "end" });
+    }
+  }
+  return links;
+}
+
 export function planDiagram(
   result: DiagramResult,
   objects: readonly BoardObject[],
@@ -81,6 +97,16 @@ export function planDiagram(
   const spot = freeSpot(objects);
   const ids = new Map(result.nodes.map((n) => [n.id, crypto.randomUUID() as string]));
   const metadata = { aiJobId: jobId };
+  // Arrows from one box share their first part, and arrows to one box their last. The text goes
+  // where an arrow is alone, or else several texts would lie on top of each other.
+  const all = linksOf(result);
+  const links = all.map((link) => {
+    const several = all.filter((o) => o.target === link.target).length > 1;
+    const labelAt = link.arrow === "both" ? "middle" : several ? "start" : "end";
+    return { ...link, labelAt } as const;
+  });
+  // A text at the start lies where other arrows pass, so its arrow is drawn on top of them.
+  links.sort((a, b) => Number(a.labelAt === "start") - Number(b.labelAt === "start"));
   return [
     ...result.nodes.map((n) => ({
       id: ids.get(n.id)!,
@@ -94,15 +120,15 @@ export function planDiagram(
         metadata,
       },
     })),
-    ...result.edges.map((e) => ({
+    ...links.map(({ source, target, label, arrow, labelAt }) => ({
       id: crypto.randomUUID() as string,
       input: {
         type: "connector" as const,
         x: spot.x,
         y: spot.y,
-        text: e.label,
-        style: { route: "elbow" as const },
-        metadata: { ...metadata, sourceId: ids.get(e.source)!, targetId: ids.get(e.target)! },
+        text: label,
+        style: { route: "elbow" as const, arrow, labelAt },
+        metadata: { ...metadata, sourceId: ids.get(source)!, targetId: ids.get(target)! },
       },
     })),
   ];

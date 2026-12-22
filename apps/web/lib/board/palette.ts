@@ -51,6 +51,7 @@ function base(overrides: ObjectStyle): Required<ObjectStyle> {
     bold: false,
     route: "straight",
     arrow: "end",
+    labelAt: "middle",
     ...overrides,
   };
 }

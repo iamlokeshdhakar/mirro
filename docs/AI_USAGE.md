@@ -11,6 +11,7 @@ An AI coding assistant (Claude) wrote the code, tests and documents in this repo
 | 22 Dec 2026, 07:27 | Website on Vercel, services and databases on Railway                                      |
 | 22 Dec 2026, 08:22 | Nothing may cost money, so not Railway                                                    |
 | 22 Dec 2026, 08:24 | Services on Render's free plan, without a payment card                                    |
+| 22 Dec 2026, 10:20 | The database moves to Singapore, next to the server                                       |
 
 ## Written by the AI
 
@@ -19,7 +20,7 @@ An AI coding assistant (Claude) wrote the code, tests and documents in this repo
 | Data model and storage          | all               | integration tests, including a killed server process | not yet                |
 | API and evaluation endpoints    | all               | integration tests with parallel requests             | not yet                |
 | Realtime service                | all               | integration tests with several clients               | not yet                |
-| AI worker and its prompts       | all               | tests with a stand-in for the model                  | not yet                |
+| AI worker and its prompts       | all               | tests with a stand-in, four requests to a real model | not yet                |
 | Canvas, dashboard, offline mode | all               | browser tests                                        | not yet                |
 | Deployment files                | all               | build and start commands run in a clean folder       | not yet                |
 | Documents, this one included    | all               | against the code                                     | not yet                |
@@ -47,4 +48,7 @@ These were found by running the code, and each has a test or a check now.
 - The notice about a sleeping server also appeared when the server was only slow.
 - With the live database 0.2 seconds away, a burst of 100 creations would have failed: each request made five trips to it.
 - All attempts of an AI request asked the same model, also when that one was overloaded.
+- A real model's diagram had an arrow through a box and texts on top of each other. The stand-in's prepared answers had been too tidy to show it.
+- For a process, the prompt made a real model draw the people and not the steps.
+- The bar above a selected object was cut off near the right edge of the screen.
 - The production build for both hosts would have failed, because a root install script ran without the files it needs.

@@ -13,7 +13,7 @@ import {
   setTitle,
   updateObject,
 } from "./board-doc.ts";
-import { connectorPoints } from "./geometry.ts";
+import { connectorPoints, intersects } from "./geometry.ts";
 import { recoverDocument, sameState } from "./recovery.ts";
 
 const ana = { id: "ana", name: "Ana" };
@@ -214,6 +214,22 @@ describe("connectors", () => {
       { x: 1, y: 2 },
       { x: 4, y: 6 },
     ]);
+  });
+
+  it("leads an elbow through the gap between columns, not across a box in the way", () => {
+    const box = (x: number, y: number) => ({ ...sticky("", x), y, w: 180, h: 90 });
+    const [from, between, to] = [box(0, 0), box(380, 160), box(380, 320)].map((input) =>
+      createObject(doc, input, ana),
+    );
+    const metadata = { sourceId: from!, targetId: to! };
+    const style = { route: "elbow" as const };
+    const id = createObject(doc, { type: "connector", x: 0, y: 0, style, metadata }, ana);
+    const points = connectorPoints(find(id), find(from!), find(to!));
+    const middle = find(between!);
+    points.slice(1).forEach((b, i) => {
+      const a = points[i]!;
+      expect(intersects({ x: a.x, y: a.y, w: b.x - a.x, h: b.y - a.y }, middle)).toBe(false);
+    });
   });
 
   it("bends an elbow at right angles only", () => {

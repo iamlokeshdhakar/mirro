@@ -242,7 +242,11 @@ function ConnectorView({ object, editing }: { object: BoardObject; editing: bool
   const style = styleOf(object);
   const points = connectorPoints(object, source, target);
   const path = points.map((p, i) => `${i ? "L" : "M"}${p.x} ${p.y}`).join(" ");
-  const middle = middleOf(points);
+  // A straight line has no corners, so it is cut in halves to tell its start from its end.
+  const corners = points.length === 2 ? [points[0]!, middleOf(points), points[1]!] : points;
+  const label = middleOf(
+    { start: corners.slice(0, 2), middle: points, end: corners.slice(-2) }[style.labelAt],
+  );
   const dash = {
     solid: undefined,
     dashed: `${style.strokeWidth * 4} ${style.strokeWidth * 3}`,
@@ -303,7 +307,7 @@ function ConnectorView({ object, editing }: { object: BoardObject; editing: bool
       {(object.text || editing) && (
         <div
           className="pointer-events-auto absolute w-max max-w-60 min-w-10 -translate-x-1/2 -translate-y-1/2 rounded bg-canvas px-1.5 py-0.5"
-          style={{ left: middle.x, top: middle.y, ...textStyle(object) }}
+          style={{ left: label.x, top: label.y, ...textStyle(object) }}
         >
           {editing ? <TextEditor object={object} singleLine /> : object.text}
         </div>

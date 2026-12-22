@@ -2,13 +2,13 @@
 
 Only results of runs that took place. Last updated 22 December 2026.
 
-**Not run yet:** on the live link, two people at once, the evaluation endpoints and waking up from sleep. Anywhere: `prisma migrate deploy`, a real AI model, and real phones or tablets.
+**Not run yet:** on the live link, two people at once, the evaluation endpoints, waking up from sleep, and the version made after the AI results below. Anywhere: `prisma migrate deploy`, and real phones or tablets.
 
 ## Automated tests
 
 | Command                 | What it covers                                                                                                                                                                                                 | Result        |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                                                  | 72 of 72 pass |
+| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                                                  | 78 of 78 pass |
 | `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                                          | 64 of 64 pass |
 | `pnpm test:e2e`         | 34 journeys in Chromium: two people live, all object types, the bars and colors, offline, dashboard, roles, AI, a simulated phone, accessibility rules, a server that wakes up. Run against the packed server. | 34 of 34 pass |
 | `pnpm check:live`       | the evaluator's steps from the outside, against the services started like in production, on one machine                                                                                                        | pass          |
@@ -44,7 +44,31 @@ Tried by hand with one browser on a desktop, at `mirro-aiopen.vercel.app`, on 22
 | Summarize, a minute later                                           | **failed** after about 35 s: "The AI provider can't be reached right now" |
 | Draw a diagram (frontend, gateway, auth, PostgreSQL, Redis, worker) | **failed** after about 15 s with the same message                         |
 
-The provider accepted the key and knew the model, or the messages would have been others. The board was not changed by any of the three. The next version asks several models in turn. **It was not yet tried on the live link.**
+The provider accepted the key and knew the model, or the messages would have been others. The board was not changed by any of the three. The next version asks several models in turn.
+
+**Between 10:15 and 10:25 IST**, with that version. At 10:20 the database moved from the United States to Singapore, next to the server:
+
+| Step                                                                       | Before the move                 | After                                       |
+| -------------------------------------------------------------------------- | ------------------------------- | ------------------------------------------- |
+| `databaseMs` in `/api/health`, on a new connection, then twice more        | 1,550, then 221 and 221         | **40, then 4 and 3**                        |
+| Continue as a guest                                                        | opens without the 4 s notice    | the same                                    |
+| Make a board, name it, add a note, read it through the REST API and reload | not repeated                    | name and note are there, right after typing |
+| A selected object near the right edge                                      | **the bar above it is cut off** | not repeated                                |
+
+### The AI with a real model
+
+On the live link, with `AI_MODEL` set to `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash` on Google's free plan. All notes were invented for the test. The page doesn't show which of the three answered.
+
+| Request                                                                  | Answer after | What came back                                                                                                                      |
+| ------------------------------------------------------------------------ | ------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Group 10 notes                                                           | about 5 s    | two groups of 3 and 2 notes, 5 left alone, none lost or invented                                                                    |
+| Summarize the board                                                      | about 12 s   | three themes with their notes, one task with the owner its note names, and "no decision", which is true                             |
+| Diagram of a web app: frontend, gateway, auth, PostgreSQL, Redis, worker | about 6 s    | exactly these six parts and five arrows. **One arrow ran through a box and texts overlapped**                                       |
+| Diagram of a library loan with an "if" (after the move)                  | under 30 s   | **too coarse:** reader, desk and stock with arrows there and back, but no step for "not in stock". The arrows hid each other's text |
+
+All four worked at the first try. The groups, the summary and the first diagram were applied or read, and after a reload everything was still there. A shape of the diagram was then renamed, and the REST API returned the new name.
+
+The next version draws the two diagrams without these overlaps. This was checked with the same answers, repeated by the stand-in. It also asks the model for the steps of a process and not its people. **Whether a real model follows that was not tried yet.**
 
 ## Load
 
@@ -100,7 +124,7 @@ Requests queue and none is refused. A caller that gives up after less than the t
 
 ### With a database far away
 
-The live server needs about 0.2 s for one trip to its database. This was copied on one machine, without the limit on the processor, by a small program that delays everything to and from PostgreSQL.
+Until the database moved, the live server needed about 0.2 s for one trip to it. This was copied on one machine, without the limit on the processor, by a small program that delays everything to and from PostgreSQL.
 
 | 100 creations in one moment | Before                            | After                  |
 | --------------------------- | --------------------------------- | ---------------------- |

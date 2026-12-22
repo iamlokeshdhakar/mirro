@@ -124,6 +124,21 @@ describe("diagrams", () => {
     expect(finish({ nodes, edges: [edge("a", "b")] }).nodes).toEqual(nodes);
   });
 
+  it("joins two arrows with the same start and end, and keeps an arrow back", () => {
+    const { edges } = finish({
+      nodes: [node("a"), node("b", 800)],
+      edges: [
+        { ...edge("a", "b"), id: "1", label: "asks" },
+        { ...edge("a", "b"), id: "2", label: "pays" },
+        { ...edge("b", "a"), id: "3", label: "answers" },
+      ],
+    });
+    expect(edges.map((e) => [e.id, e.label])).toEqual([
+      ["1", "asks, pays"],
+      ["3", "answers"],
+    ]);
+  });
+
   it("lays colliding boxes out again, following the arrows", () => {
     const nodes = ["db", "web", "api", "cache"].map((id) => node(id, 10, 10));
     const result = finish({
@@ -135,6 +150,55 @@ describe("diagrams", () => {
     expect(x["web"]).toBeLessThan(x["api"]!);
     expect(x["api"]).toBeLessThan(x["db"]!);
     expect(x["db"]).toBe(x["cache"]);
+  });
+
+  it("spreads boxes that stand too close, as a real model placed them", () => {
+    const at = (id: string, x: number, y: number) => ({ ...node(id, x, y), label: id });
+    const nodes = [
+      at("Frontend", 0, 100),
+      at("API gateway", 320, 100),
+      at("Auth", 640, 0),
+      at("Redis", 640, 100),
+      at("PostgreSQL", 640, 200),
+      at("Worker", 640, 300),
+    ];
+    const edges = [
+      { ...edge("Frontend", "API gateway"), label: "requests" },
+      ...["Auth", "Redis", "PostgreSQL", "Worker"].map((id) => edge("API gateway", id)),
+    ];
+    expect(overlaps(nodes)).toBe(false);
+    const placed = finish({ nodes, edges }).nodes;
+    expect(overlaps(placed, 60)).toBe(false);
+    expect(placed.map((n) => n.id)).toEqual(nodes.map((n) => n.id));
+  });
+
+  it("keeps the row of a far target free, so its arrow crosses no box", () => {
+    const nodes = ["gateway", "auth", "cache", "worker", "db"].map((id) => node(id));
+    const links = [
+      edge("gateway", "auth"),
+      edge("gateway", "cache"),
+      edge("cache", "worker"),
+      edge("worker", "db"),
+      edge("gateway", "db"),
+    ];
+    const placed = arrange(nodes, links);
+    const db = placed.at(-1)!;
+    expect(placed.slice(0, -1).every((n) => n.y + n.h < db.y)).toBe(true);
+    expect(placed.every((n) => n.x <= db.x)).toBe(true);
+  });
+
+  it("reads from left to right when arrows lead back", () => {
+    const nodes = ["reader", "desk", "stock"].map((id) => node(id));
+    const placed = arrange(nodes, [
+      edge("desk", "reader"),
+      edge("reader", "desk"),
+      edge("stock", "desk"),
+      edge("desk", "stock"),
+    ]);
+    const xs = placed.map((n) => n.x);
+    expect(xs).toEqual([...xs].sort((a, b) => a - b));
+    expect(new Set(xs).size).toBe(3);
+    expect(new Set(placed.map((n) => n.y)).size).toBe(1);
   });
 
   it("finishes on circles, and never lets boxes overlap", () => {
