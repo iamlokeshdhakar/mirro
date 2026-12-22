@@ -45,15 +45,11 @@ export async function createEvaluationBoard(db: Database) {
     db.user.createMany({
       data: users.map(({ id, name, email }) => ({ id, name, email, isGuest: true })),
     }),
-    db.workspace.create({
-      data: {
-        id: workspaceId,
-        name: "Evaluation workspace",
-        ownerId: owner.id,
-        members: { create: { userId: owner.id, role: "owner" } },
-      },
+    db.workspace.createMany({
+      data: { id: workspaceId, name: "Evaluation workspace", ownerId: owner.id },
     }),
-    db.board.create({
+    db.workspaceMember.createMany({ data: { workspaceId, userId: owner.id, role: "owner" } }),
+    db.board.createMany({
       data: { id: boardId, workspaceId, title: "Evaluation board", createdById: owner.id },
     }),
     db.boardMember.createMany({

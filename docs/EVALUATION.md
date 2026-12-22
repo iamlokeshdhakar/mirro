@@ -78,16 +78,16 @@ The board's address without a token asks for a sign-in and has a field for the t
 
 ## What to expect
 
-| Try                                               | Result                                                                                        |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Create through the API while two browsers look on | It appears in both without a reload                                                           |
-| Draw in a browser, then `GET`                     | It is there as soon as the top bar says "Synced"                                              |
-| 100 creations at once from several users          | Each gets its own id, all are in the next `GET`. On the free server this takes 3 to 6 seconds |
-| Create as commenter or viewer                     | `403`                                                                                         |
-| No token, or a wrong one                          | `401`                                                                                         |
-| A board or object that doesn't exist              | `404`                                                                                         |
-| A wrong type, a missing `x`, a width of 0         | `400` with the name of the field                                                              |
-| Go offline in one browser, edit in both, return   | Both sets of changes are there                                                                |
+| Try                                               | Result                                                                                         |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Create through the API while two browsers look on | It appears in both without a reload                                                            |
+| Draw in a browser, then `GET`                     | It is there as soon as the top bar says "Synced"                                               |
+| 100 creations at once from several users          | Each gets its own id, all are in the next `GET`. On the free server this takes 3 to 10 seconds |
+| Create as commenter or viewer                     | `403`                                                                                          |
+| No token, or a wrong one                          | `401`                                                                                          |
+| A board or object that doesn't exist              | `404`                                                                                          |
+| A wrong type, a missing `x`, a width of 0         | `400` with the name of the field                                                               |
+| Go offline in one browser, edit in both, return   | Both sets of changes are there                                                                 |
 
 **A create whose answer was lost** can be repeated safely with a header `Idempotency-Key: <any text>`. The same key gives the same object. Without the header, each request creates one object.
 

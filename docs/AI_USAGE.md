@@ -45,4 +45,6 @@ These were found by running the code, and each has a test or a check now.
 - On the live link, the colors for a new note overlapped on a desktop and were cut off on a phone. No test had looked at them.
 - On the live link, starting as a guest took several seconds: 15 trips to the database, one after the other. Now it is 7.
 - The notice about a sleeping server also appeared when the server was only slow.
+- With the live database 0.2 seconds away, a burst of 100 creations would have failed: each request made five trips to it.
+- All attempts of an AI request asked the same model, also when that one was overloaded.
 - The production build for both hosts would have failed, because a root install script ran without the files it needs.

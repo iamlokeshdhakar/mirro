@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { HttpError } from "@mirro/config";
 import { createObjectSchema, objectIdSchema, patchObjectSchema } from "@mirro/schemas";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { recordActivity, requireBoard, type AppContext } from "../context.ts";
+import { requireBoard, type AppContext } from "../context.ts";
 
 const MAX_KEY_LENGTH = 200;
 
@@ -44,7 +44,7 @@ export function objectRoutes(app: FastifyInstance, ctx: AppContext) {
       user,
       idFromKey(request, boardId, user.id),
     );
-    recordActivity(ctx, request, boardId, user.id, "object.created", { id, type: input.type });
+    ctx.activity.record(boardId, user.id, "object.created", { id, type: input.type });
     return reply.status(201).send({ id });
   });
 
@@ -61,7 +61,7 @@ export function objectRoutes(app: FastifyInstance, ctx: AppContext) {
     const { boardId, user } = await requireBoard(ctx, request, "board:edit");
     const id = objectId(request);
     await ctx.realtime.deleteObject(boardId, id);
-    recordActivity(ctx, request, boardId, user.id, "object.deleted", { id });
+    ctx.activity.record(boardId, user.id, "object.deleted", { id });
     return reply.status(204).send();
   });
 }

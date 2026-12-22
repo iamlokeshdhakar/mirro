@@ -21,7 +21,7 @@ The repository has to be public for the evaluation. On GitHub, open **Settings**
 ## 2. Database: Neon
 
 1. Sign up at [neon.com](https://neon.com) with GitHub or Google.
-2. Create a project. Name: `mirro`. Region: **AWS Asia Pacific (Singapore)**, so it is next to the server.
+2. Create a project. Name: `mirro`. Region: **AWS Asia Pacific (Singapore)**, so it is next to the server. The region can't be changed later.
 3. Press **Connect**. Switch **Connection pooling** off, then copy the text that starts with `postgresql://`. This is your **database address**.
 
 There is nothing to set up inside. The server creates its tables when it starts.
@@ -82,7 +82,7 @@ pnpm check:live https://your-live-link.vercel.app
 ## What free means here
 
 - **The server sleeps** after 15 minutes without a visitor, and Render needs about a minute to start it again. The first request in that time waits and then works: Vercel holds it for up to 2 minutes. Someone who signs in meanwhile sees a notice that the server has to start first. A board that is open keeps it awake.
-- **It is small:** a tenth of a processor. 100 creations at the same moment all arrive, the last one after 3 to 6 seconds. [Measured](TEST_REPORT.md#on-a-tenth-of-a-processor).
+- **It is small:** a tenth of a processor. 100 creations at the same moment all arrive, the last one after 3 to 10 seconds. [Measured](TEST_REPORT.md#on-a-tenth-of-a-processor).
 - **Render** gives 750 hours a month, which is one server all month long. Don't add a second free web service to the same account.
 - **Neon** gives 100 compute hours a month, which is about 400 hours of its smallest size. The database falls asleep after 5 minutes without a request, and Mirro asks it nothing while nobody works.
 - **Redis** keeps nothing when it restarts. No board is affected. An AI request that was waiting is put back on the queue.
@@ -98,19 +98,19 @@ First try without the Blueprint, because Render's guide to its free plan describ
 2. **New**, **Web Service**, choose the repository. Language **Docker**, branch `main`, region Singapore, plan **Free**. Under **Advanced**: Dockerfile path `infrastructure/docker/Dockerfile`, health check path `/health`.
 3. Add these environment variables:
 
-   | Name                                    | Value                                                      |
-   | --------------------------------------- | ---------------------------------------------------------- |
-   | `DATABASE_URL`                          | the database address from step 2                           |
-   | `REDIS_URL`                             | the Internal URL from above                                |
-   | `ALLOWED_ORIGINS`                       | `http://localhost:3000`, corrected in step 6               |
-   | `AUTH_SECRET` and `INTERNAL_API_SECRET` | press **Generate** for each, so they differ                |
-   | `ENABLE_EVAL_API`                       | `true`                                                     |
-   | `DATABASE_POOL_SIZE`                    | `5`                                                        |
-   | `TRUST_PROXY_HOPS`                      | `2`                                                        |
-   | `AI_PROVIDER`                           | `openai`                                                   |
-   | `AI_BASE_URL`                           | `https://generativelanguage.googleapis.com/v1beta/openai/` |
-   | `AI_MODEL`                              | `gemini-3.5-flash`                                         |
-   | `AI_API_KEY`                            | the AI key from step 3                                     |
+   | Name                                    | Value                                                          |
+   | --------------------------------------- | -------------------------------------------------------------- |
+   | `DATABASE_URL`                          | the database address from step 2                               |
+   | `REDIS_URL`                             | the Internal URL from above                                    |
+   | `ALLOWED_ORIGINS`                       | `http://localhost:3000`, corrected in step 6                   |
+   | `AUTH_SECRET` and `INTERNAL_API_SECRET` | press **Generate** for each, so they differ                    |
+   | `ENABLE_EVAL_API`                       | `true`                                                         |
+   | `DATABASE_POOL_SIZE`                    | `10`                                                           |
+   | `TRUST_PROXY_HOPS`                      | `2`                                                            |
+   | `AI_PROVIDER`                           | `openai`                                                       |
+   | `AI_BASE_URL`                           | `https://generativelanguage.googleapis.com/v1beta/openai/`     |
+   | `AI_MODEL`                              | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash` |
+   | `AI_API_KEY`                            | the AI key from step 3                                         |
 
 If it still asks for a card, stop. The server is an ordinary Docker image and can run at another host.
 
@@ -118,14 +118,14 @@ If it still asks for a card, stop. The server is an ordinary Docker image and ca
 
 Any provider that offers OpenAI's API with structured output works. On Render, open `mirro`, then **Environment**. Both plans below were free in December 2026.
 
-| Variable               | Google Gemini                                              | Groq                             |
-| ---------------------- | ---------------------------------------------------------- | -------------------------------- |
-| `AI_PROVIDER`          | `openai`                                                   | `openai`                         |
-| `AI_BASE_URL`          | `https://generativelanguage.googleapis.com/v1beta/openai/` | `https://api.groq.com/openai/v1` |
-| `AI_MODEL`             | `gemini-3.5-flash`                                         | `openai/gpt-oss-120b`            |
-| `AI_MAX_OUTPUT_TOKENS` | leave it out                                               | `4000`                           |
+| Variable               | Google Gemini                                                  | Groq                             |
+| ---------------------- | -------------------------------------------------------------- | -------------------------------- |
+| `AI_PROVIDER`          | `openai`                                                       | `openai`                         |
+| `AI_BASE_URL`          | `https://generativelanguage.googleapis.com/v1beta/openai/`     | `https://api.groq.com/openai/v1` |
+| `AI_MODEL`             | `gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3.8-flash` | `openai/gpt-oss-120b`            |
+| `AI_MAX_OUTPUT_TOKENS` | leave it out                                                   | `4000`                           |
 
-Groq's page names 10 requests a minute, 100 a day and 8,000 tokens a minute for that model. Google shows its limits only in AI Studio. When a limit is reached, Mirro tries again twice and then says so. For Anthropic's API set `AI_PROVIDER` to `anthropic` and leave `AI_BASE_URL` out.
+Groq's page names 10 requests a minute, 100 a day and 8,000 tokens a minute for that model. Google shows its limits only in [AI Studio](https://aistudio.google.com/rate-limit). Other developers report 20 requests a day for its Flash models and several hundred for Flash-Lite, so Flash-Lite comes first. `AI_MODEL` can hold several names with commas between them. When one is busy or has reached a limit, Mirro asks the next one, four attempts in all, and then says what went wrong. For Anthropic's API set `AI_PROVIDER` to `anthropic` and leave `AI_BASE_URL` out.
 
 ## When a new version goes out
 
@@ -135,17 +135,28 @@ Push to `main`. Render and Vercel both build it by themselves.
 - **Open boards** are saved when the old server stops. Browsers show "Reconnecting", keep accepting edits, and send them when they are back.
 - **A new `API_URL`** on Vercel needs a new deployment there, because it is read while the site is built.
 
+## Moving the database next to the server
+
+A Neon project stays in the region it was made in. While the site holds nothing but tests, a new project is the simplest way:
+
+1. In Neon, open the project's settings. If the region isn't **AWS Asia Pacific (Singapore)**, create a new project there, as in step 2.
+2. On Render, open `mirro`, then **Environment**. Replace `DATABASE_URL` with the new address, and save with a deploy. The tables are made at the start.
+3. Open `/api/health` twice. The second `databaseMs` should be far below 100.
+4. Delete the old project when everything works. Its boards and accounts are gone then.
+
 ## If something doesn't work
 
-| What you see                                   | Likely cause                                                                                  |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `Invalid environment configuration` in the log | The lines under it name each missing or wrong variable. Values are never printed.             |
-| The page opens but stays on "Connecting"       | `ALLOWED_ORIGINS` on Render isn't exactly the live link                                       |
-| `403 bad_origin` when signing in               | the same                                                                                      |
-| "The AI facilitator isn't set up"              | `AI_API_KEY` on Render is empty                                                               |
-| `404` on `/api/eval/session`                   | `ENABLE_EVAL_API` isn't `true`                                                                |
-| `/api/...` answers with a page, not JSON       | The server is starting, or `API_URL` on Vercel is wrong. After a correction, deploy it again. |
-| The build on Vercel doesn't find the project   | Root Directory isn't `apps/web`                                                               |
+| What you see                                    | Likely cause                                                                                                         |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `Invalid environment configuration` in the log  | The lines under it name each missing or wrong variable. Values are never printed.                                    |
+| The page opens but stays on "Connecting"        | `ALLOWED_ORIGINS` on Render isn't exactly the live link                                                              |
+| `403 bad_origin` when signing in                | the same                                                                                                             |
+| "The AI facilitator isn't set up"               | `AI_API_KEY` on Render is empty                                                                                      |
+| "The AI provider is busy" or "can't be reached" | The log on Render names the model and the provider's own words. Check the limits in AI Studio, and change `AI_MODEL` |
+| Everything is a little slow                     | `databaseMs` in `/api/health`. Above 100 means that the database is in another region than the server: see below     |
+| `404` on `/api/eval/session`                    | `ENABLE_EVAL_API` isn't `true`                                                                                       |
+| `/api/...` answers with a page, not JSON        | The server is starting, or `API_URL` on Vercel is wrong. After a correction, deploy it again.                        |
+| The build on Vercel doesn't find the project    | Root Directory isn't `apps/web`                                                                                      |
 
 ## On a bigger host
 

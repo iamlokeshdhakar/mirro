@@ -31,7 +31,7 @@ Only what works and has been tested counts as done.
 | Accounts, guests, workspaces, dashboard, invitations                   | Done                                                                                                                                    |
 | Owner, editor, commenter and viewer roles, checked on the server       | Done                                                                                                                                    |
 | Comments                                                               | Done                                                                                                                                    |
-| AI clustering, diagrams and summaries                                  | Built, tested with a stand-in for the model. **No real model has answered yet**: the live server has no key                             |
+| AI clustering, diagrams and summaries                                  | Built, tested with a stand-in for the model. **No real model has answered yet**: on the live link the free model was too busy           |
 | Landing page with a demo of the sync                                   | Done                                                                                                                                    |
 | Phones and tablets                                                     | Tested in a simulated phone. **Not tried on a real one**                                                                                |
 | Waking up a server that slept                                          | Done, tested with stand-ins for the host's answers                                                                                      |
@@ -41,7 +41,7 @@ Only what works and has been tested counts as done.
 ### Known limits
 
 - The free server sleeps after 15 minutes without a visitor. The first request then takes about a minute.
-- It has a tenth of a processor. 100 objects created at the same moment are all stored after 3 to 6 seconds.
+- It has a tenth of a processor. 100 objects created at the same moment are all stored after 3 to 10 seconds.
 - One process holds all live boards. Dividing boards over several processes is designed but [not built](ARCHITECTURE.md#13-scaling).
 - When two people drag the same object at once, one of the two positions wins, the same on every screen.
 - No mail is sent: no address check, no password reset. Invitations are links to pass on.

@@ -6,6 +6,7 @@ import { errorHandler, HttpError, type ApiEnv, type Logger } from "@mirro/config
 import type { Database } from "@mirro/database";
 import { createHash } from "node:crypto";
 import Fastify, { type FastifyBaseLogger } from "fastify";
+import { ActivityLog } from "./activity-log.ts";
 import { AiQueue } from "./ai-queue.ts";
 import { SESSION_COOKIE, type AppContext } from "./context.ts";
 import { RealtimeClient, type Send } from "./realtime-client.ts";
@@ -24,6 +25,7 @@ export async function createApiServer(env: ApiEnv, db: Database, log: Logger, to
     db,
     realtime: new RealtimeClient(env.REALTIME_INTERNAL_URL, env.INTERNAL_API_SECRET, toRealtime),
     aiQueue: new AiQueue(env.REDIS_URL, log),
+    activity: new ActivityLog(db, log),
   };
   const app = Fastify({
     loggerInstance: log as FastifyBaseLogger,
@@ -94,6 +96,9 @@ export async function createApiServer(env: ApiEnv, db: Database, log: Logger, to
   aiRoutes(app, ctx);
   if (env.ENABLE_EVAL_API) evalRoutes(app, ctx);
 
-  app.addHook("onClose", async () => ctx.aiQueue.close());
+  app.addHook("onClose", async () => {
+    await ctx.activity.close();
+    await ctx.aiQueue.close();
+  });
   return app;
 }

@@ -161,7 +161,7 @@ The row in PostgreSQL is the record, and Redis only delivers. If Redis forgets e
 
 **Alternative: call the model inside the API request.** Less code, but a restart loses the answer, and nothing limits how many run at once.
 
-The provider is a setting: anything that speaks OpenAI's or Anthropic's API. Without one, requests fail with a clear message. Nothing is ever made up.
+The provider is a setting: anything that speaks OpenAI's or Anthropic's API. `AI_MODEL` can name several models. Each new attempt asks the next one, because every model has limits and busy moments of its own. Without one, requests fail with a clear message. Nothing is ever made up.
 
 ## 10. Who may do what
 
@@ -209,7 +209,7 @@ The container sleeps after 15 minutes without a visitor and needs about a minute
 
 ## 13. Scaling
 
-Measured numbers are in [docs/TEST_REPORT.md](docs/TEST_REPORT.md). In short: 100 people on 10 boards with separate services on one 4-core machine, without an error. On a tenth of a processor, ten people work without trouble, and 100 creations in one moment take 3 to 6 seconds.
+Measured numbers are in [docs/TEST_REPORT.md](docs/TEST_REPORT.md). In short: 100 people on 10 boards with separate services on one 4-core machine, without an error. On a tenth of a processor, ten people work without trouble, and 100 creations in one moment take 3 to 10 seconds.
 
 What to do as it grows, in this order:
 
@@ -228,7 +228,7 @@ In the browser, only objects near the screen exist in the page, and each one lis
 | **The realtime service crashes** | "Reconnecting". They go on editing. API calls that change a board get `503`, never a false `201`. | It starts, loads snapshot and log, and every browser sends what the server is missing. A test kills the process and checks every object |
 | PostgreSQL                       | Drawing goes on for open boards. API calls get an error, because nothing can be promised.         | Updates wait in memory and are written with growing pauses. Boards with unsaved changes stay in memory                                  |
 | Redis                            | AI requests get "try again" (`503`). Everything else works.                                       | Jobs that were waiting are put back on the queue                                                                                        |
-| The AI provider                  | The request fails with the reason. The board isn't touched.                                       | Two more attempts for errors that can pass                                                                                              |
+| The AI provider                  | The request fails with the reason. The board isn't touched.                                       | Three more attempts for errors that can pass, each with the next model                                                                  |
 | The AI worker, in the middle     | The request stays in work a little longer                                                         | The queue gives it to a worker again, at most a few times, then it fails with a message                                                 |
 | The network of one person        | "Offline". They go on editing.                                                                    | Section 6                                                                                                                               |
 | An answer to a `POST` gets lost  | The caller doesn't know if it worked                                                              | The same request with the same `Idempotency-Key` returns the same object                                                                |

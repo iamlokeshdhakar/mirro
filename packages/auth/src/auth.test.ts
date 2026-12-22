@@ -1,5 +1,7 @@
+import { randomUUID } from "node:crypto";
+import type { Database } from "@mirro/database";
 import { describe, expect, it } from "vitest";
-import { hashPassword, issueToken, readToken, verifyPassword } from "./index.ts";
+import { getBoardAccess, hashPassword, issueToken, readToken, verifyPassword } from "./index.ts";
 
 const secret = "s".repeat(40);
 const user = { id: "u1", name: "Ana" };
@@ -33,5 +35,25 @@ describe("passwords", () => {
     expect(await verifyPassword("correct horse", stored)).toBe(true);
     expect(await verifyPassword("wrong horse", stored)).toBe(false);
     expect(await verifyPassword("anything", null)).toBe(false);
+  });
+});
+
+describe("getBoardAccess", () => {
+  it("asks once for the same question at the same moment, and again afterwards", async () => {
+    let trips = 0;
+    const db = {
+      $queryRaw: async () => {
+        trips++;
+        return [{ role: "editor", archived: false }];
+      },
+    } as unknown as Database;
+    const [ana, ben, board] = [randomUUID(), randomUUID(), randomUUID()];
+    const burst = Array.from({ length: 100 }, (_, i) =>
+      getBoardAccess(db, i % 2 ? ana : ben, board),
+    );
+    expect(new Set((await Promise.all(burst)).map((a) => a.status))).toEqual(new Set(["ok"]));
+    expect(trips).toBe(2); // one for each person
+    await getBoardAccess(db, ana, board); // a role may have changed since
+    expect(trips).toBe(3);
   });
 });

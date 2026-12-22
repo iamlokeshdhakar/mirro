@@ -1,7 +1,7 @@
 import type { AiNotice, Logger } from "@mirro/config";
 import { readObjects } from "@mirro/crdt";
 import { loadBoard, type AiJob, type Database, type Prisma } from "@mirro/database";
-import { createAiJobSchema, type AiJobType } from "@mirro/schemas";
+import { createAiJobSchema } from "@mirro/schemas";
 import { fromProvider, JobError, unusable } from "./model/errors.ts";
 import type { ModelProvider } from "./model/provider.ts";
 import { wireSchema } from "./model/schema.ts";
@@ -60,7 +60,12 @@ export async function runJob(ctx: JobContext, jobId: string, lastAttempt: boolea
   } catch (error) {
     const failure = error instanceof JobError ? error : fromProvider(error);
     log.warn(
-      { err: failure.cause ?? failure, attempt: job.attempts, retry: failure.retry },
+      {
+        err: failure.cause ?? failure,
+        model: modelFor(ctx.provider, job),
+        attempt: job.attempts,
+        retry: failure.retry,
+      },
       failure.message,
     );
     if (failure.retry && !lastAttempt) await move({ status: "queued" });
@@ -88,7 +93,7 @@ async function answer({ db, provider, timeoutMs }: JobContext, job: AiJob) {
   doc.destroy();
 
   const input = createAiJobSchema.parse({ ...(job.inputData as object), type: job.jobType });
-  const ask = <A, R>(task: Task<A, R>) => askModel(provider, job.jobType, task, timeoutMs);
+  const ask = <A, R>(task: Task<A, R>) => askModel(provider, job, task, timeoutMs);
   switch (input.type) {
     case "cluster":
       return ask(clusterTask(objects, input.objectIds));
@@ -99,23 +104,32 @@ async function answer({ db, provider, timeoutMs }: JobContext, job: AiJob) {
   }
 }
 
+/**
+ * Each model has its own limits and its own bad moments, so a second attempt has a better chance
+ * with another one. After the last it starts over with the first.
+ */
+const modelFor = (provider: ModelProvider, { attempts }: Pick<AiJob, "attempts">) =>
+  provider.models[(attempts - 1) % provider.models.length]!;
+
 async function askModel<A, R>(
   provider: ModelProvider,
-  type: AiJobType,
+  job: Pick<AiJob, "jobType" | "attempts">,
   task: Task<A, R>,
   timeoutMs: number,
 ) {
+  const model = modelFor(provider, job);
   const started = performance.now();
   const reply = await provider.ask({
-    system: PROMPTS[type],
+    model,
+    system: PROMPTS[job.jobType],
     content: JSON.stringify(task.content),
     schema: wireSchema(task.schema),
-    schemaName: type,
+    schemaName: job.jobType,
     signal: AbortSignal.timeout(timeoutMs),
   });
   const usage = {
     provider: provider.name,
-    model: provider.model,
+    model,
     inputTokens: reply.inputTokens,
     outputTokens: reply.outputTokens,
     durationMs: Math.round(performance.now() - started),

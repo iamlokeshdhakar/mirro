@@ -163,7 +163,7 @@ The path of one request:
 
 A bad answer isn't repaired. It is thrown away and asked for again, because an answer that is wrong in one place can't be trusted in the others.
 
-**When does it try again?** Three attempts, with 2 and 4 seconds between them, for errors that can pass: a busy provider, a timeout, a bad answer. A wrong key or an empty account fails at once, since repeating won't help. The provider's own library has its retries switched off. Otherwise three times three requests would go out.
+**When does it try again?** Four attempts, with 2, 4 and 8 seconds between them, for errors that can pass: a busy provider, a timeout, a bad answer. Each attempt asks the next model of the list in `AI_MODEL` (`run-job.ts`, `modelFor`), because on a free plan every model has its own limit, and one that is overloaded stays so for a while. A wrong key or an empty account fails at once, since repeating won't help. The provider's own library has its retries switched off. Otherwise four times three requests would go out.
 
 **Can a job run twice?** The queue may deliver a job again if a worker dies halfway. Every status change says "only if this row is still active", so a finished job stays as it is. The same question about an unchanged board joins the job that is already running: a unique index on `dedupe_key` for active rows makes sure of it, even for two requests in the same moment.
 
@@ -185,9 +185,9 @@ With 100 people on 10 boards, everybody editing without a break, no request fail
 
 **What gives in first?** The realtime service, because it runs JavaScript on one core and holds every open board. The first step beyond that is a second process with the boards divided by id. The API can simply be started twice, since it keeps nothing in memory but rate limits.
 
-**And on the free server?** It has a tenth of a processor. With exactly that limit, 100 creations at once all succeed and the last one is confirmed after 3 to 6 seconds. The code is the same, there is only less time to run it. Ten people drawing at once still see each other's edits within 0.3 seconds in 95% of cases.
+**And on the free server?** It has a tenth of a processor. With exactly that limit, 100 creations at once all succeed and the last one is confirmed after 3 to 10 seconds. The code is the same, there is only less time to run it. Ten people drawing at once still see each other's edits within 0.3 seconds in 95% of cases.
 
-**Why does a burst of 100 take longer than single requests?** They queue. Each creation is its own row, stored before it is confirmed, and there are 10 database connections. Collecting several into one insert would be faster and would make every caller wait for the slowest.
+**Why does a burst of 100 take longer than single requests?** They wait for the processor. The database is hardly the limit: the 100 requests come from a few people, so they share a few permission checks (`access.ts`), and changes to one board that wait for a write go out together in one row (`update-store.ts`). Each caller still gets an answer only when its own change is stored.
 
 ## What went wrong, and how it was fixed
 
@@ -201,3 +201,5 @@ Real failures from the build, found by running the code.
 6. **A stopping server was cut off.** With everything at one port, the API's `close()` waited for all connections to end, the WebSockets included, and those never end by themselves. After 10 seconds the process gave up. A test that restarts the server took 17 seconds where 3 were expected. Now the live connections are ended first. (`apps/combined/src/main.ts`)
 7. **The colors for a new note were unusable, and no test noticed.** On the live link they overlapped, and on a phone they were cut off, because they sat inside the toolbar, which scrolls there. They are beside it now, and a test compares the position of every color on both screen sizes. (`toolbar.tsx`, `NoteColors`)
 8. **Starting as a guest took several seconds on the live link.** The account and its sample board needed 15 trips to the database, one after the other. Now one transaction writes everything in 7. The content is written directly as the first row of the board's update log. This is the only place that goes around the realtime service, and it is safe because nobody can have a board open whose id nobody knows yet. (`welcome-board.ts`)
+9. **100 creations at once would have failed with a database far away.** The live health check showed 0.2 seconds for one trip to the database. Copied on one machine, 97 of the first 100 creations failed and the rest took 17 seconds. Each request made four trips to find out the caller's role, and one more for the history, over 5 connections. Now the role is one query that equal requests share while it is running, the history is written in batches, and there are 10 connections. The same test stores all 100 in 2 seconds. (`access.ts`, `activity-log.ts`)
+10. **The first real AI requests failed.** The free model was overloaded and answered with errors, and all three attempts asked the same one. Now each attempt asks another model. (`run-job.ts`)

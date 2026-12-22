@@ -16,7 +16,7 @@ import {
 } from "@mirro/schemas";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { recordActivity, requireBoard, requireUser, type AppContext } from "../context.ts";
+import { requireBoard, requireUser, type AppContext } from "../context.ts";
 
 const REALTIME_TOKEN_TTL_SECONDS = 300;
 const INVITE_TTL_DAYS = 30;
@@ -96,7 +96,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
         members: { create: { userId: user.id, role: "owner" } },
       },
     });
-    recordActivity(ctx, request, board.id, user.id, "board.created");
+    ctx.activity.record(board.id, user.id, "board.created");
     return reply.status(201).send({ board: await loadView(board.id, user.id) });
   });
 
@@ -126,7 +126,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
       // The document holds the title. The row is only a copy for the dashboard's list.
       await realtime.setTitle(boardId, input.title);
       await db.board.update({ where: { id: boardId }, data: { title: input.title } });
-      recordActivity(ctx, request, boardId, user.id, "board.renamed");
+      ctx.activity.record(boardId, user.id, "board.renamed");
     }
     if (input.archived !== undefined) {
       await db.board.update({
@@ -134,13 +134,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
         data: { archivedAt: input.archived ? new Date() : null },
       });
       await realtime.accessChanged(boardId);
-      recordActivity(
-        ctx,
-        request,
-        boardId,
-        user.id,
-        input.archived ? "board.archived" : "board.restored",
-      );
+      ctx.activity.record(boardId, user.id, input.archived ? "board.archived" : "board.restored");
     }
     return { board: await loadView(boardId, user.id) };
   });
@@ -218,7 +212,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
       );
     }
     await setBoardRole(boardId, person.id, role);
-    recordActivity(ctx, request, boardId, user.id, "member.added", { userId: person.id, role });
+    ctx.activity.record(boardId, user.id, "member.added", { userId: person.id, role });
     return reply.status(201).send({
       member: { userId: person.id, name: person.name, email: person.email, role, inherited: false },
     });
@@ -232,7 +226,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
       throw new HttpError(404, "user_not_found", "This person doesn't exist");
     }
     await setBoardRole(boardId, userId, role);
-    recordActivity(ctx, request, boardId, user.id, "member.role_changed", { userId, role });
+    ctx.activity.record(boardId, user.id, "member.role_changed", { userId, role });
     return { ok: true };
   });
 
@@ -240,7 +234,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
     const { boardId, user } = await requireBoard(ctx, request, "board:manage");
     const { userId } = z.object({ userId: z.uuid() }).parse(request.params);
     await setBoardRole(boardId, userId, null);
-    recordActivity(ctx, request, boardId, user.id, "member.removed", { userId });
+    ctx.activity.record(boardId, user.id, "member.removed", { userId });
     return reply.status(204).send();
   });
 
@@ -294,7 +288,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
         expiresAt: new Date(Date.now() + INVITE_TTL_DAYS * 86_400_000),
       },
     });
-    recordActivity(ctx, request, boardId, user.id, "invite.created", { role });
+    ctx.activity.record(boardId, user.id, "invite.created", { role });
     // The only time the token is shown. Only its hash is stored.
     return reply
       .status(201)
@@ -307,7 +301,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
       where: { boardId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
-    recordActivity(ctx, request, boardId, user.id, "invite.revoked_all");
+    ctx.activity.record(boardId, user.id, "invite.revoked_all");
     return reply.status(204).send();
   });
 
@@ -328,7 +322,7 @@ export function boardRoutes(app: FastifyInstance, ctx: AppContext) {
         data: { boardId: board.id, userId: user.id, role: invite.role },
         skipDuplicates: true,
       });
-      recordActivity(ctx, request, board.id, user.id, "member.joined", { role: invite.role });
+      ctx.activity.record(board.id, user.id, "member.joined", { role: invite.role });
     }
     return { boardId: board.id };
   });

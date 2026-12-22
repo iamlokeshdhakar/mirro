@@ -2,6 +2,7 @@ import type { WorkerEnv } from "@mirro/config";
 import { JobError } from "./errors.ts";
 
 export interface ModelRequest {
+  model: string;
   /** The rules, written by us. */
   system: string;
   /** What people wrote. Always a separate message, never mixed into the rules. */
@@ -21,14 +22,15 @@ export interface ModelAnswer {
 /** The only thing the rest of the worker knows about a model. */
 export interface ModelProvider {
   readonly name: string;
-  readonly model: string;
+  /** The best first. Each further attempt of a job asks the next one: see modelFor(). */
+  readonly models: readonly string[];
   ask(request: ModelRequest): Promise<ModelAnswer>;
 }
 
 /** Stands in when no provider is set up. It says so instead of making something up. */
 const noProvider: ModelProvider = {
   name: "none",
-  model: "none",
+  models: ["none"],
   ask: () =>
     Promise.reject(
       new JobError("The AI facilitator isn't set up on this server yet.", { retry: false }),
@@ -37,10 +39,11 @@ const noProvider: ModelProvider = {
 
 /** Loads only the library that is used, which saves memory and time at the start. */
 export async function createProvider(env: WorkerEnv): Promise<ModelProvider> {
-  if (env.AI_PROVIDER === "none" || !env.AI_API_KEY || !env.AI_MODEL) return noProvider;
+  const models = (env.AI_MODEL ?? "").split(",").flatMap((name) => name.trim() || []);
+  if (env.AI_PROVIDER === "none" || !env.AI_API_KEY || models.length === 0) return noProvider;
   const settings = {
     apiKey: env.AI_API_KEY,
-    model: env.AI_MODEL,
+    models,
     maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
     ...(env.AI_BASE_URL ? { baseURL: env.AI_BASE_URL } : {}),
   };
@@ -54,7 +57,7 @@ export async function createProvider(env: WorkerEnv): Promise<ModelProvider> {
 
 export interface ProviderSettings {
   apiKey: string;
-  model: string;
+  models: string[];
   maxOutputTokens: number;
   baseURL?: string;
 }

@@ -73,7 +73,7 @@ const read = async (id: string) =>
     .body.job;
 async function finished(id: string) {
   let job = await read(id);
-  await until(async () => ["completed", "failed"].includes((job = await read(id)).status), 15_000);
+  await until(async () => ["completed", "failed"].includes((job = await read(id)).status), 20_000);
   return job;
 }
 async function addNotes(...texts: string[]): Promise<string[]> {
@@ -168,18 +168,36 @@ describe("AI jobs", () => {
     expect(model.requests).toHaveLength(2);
   });
 
-  it("fails with a clear message after three bad answers, and stores none of them", async () => {
+  it("fails with a clear message after four bad answers, and stores none of them", async () => {
     await addNotes("One", "Two");
     const bad: Reply[] = [
       { answer: "Sure! Here are your groups:" },
       { answer: { clusters: "none" } },
+      { status: 503 },
       { hang: true },
     ];
     model.reply = () => bad[model.requests.length - 1]!;
     const job = await finished((await ask({ type: "cluster" })).body.job.id);
     expect(job).toMatchObject({ status: "failed", result: null });
     expect(job.error).toBe("The AI model took too long to answer. Try again.");
-    expect(model.requests).toHaveLength(3);
+    expect(model.requests).toHaveLength(4);
+  });
+
+  it("asks the next model when one is busy, gone or out of free requests", async () => {
+    await worker.close();
+    worker = await startWorker({
+      AI_PROVIDER: "openai",
+      AI_BASE_URL: addresses.openai,
+      AI_MODEL: "small, retired,large",
+    });
+    await addNotes("One", "Two");
+    const failing: Record<string, Reply> = { small: { status: 429 }, retired: { status: 404 } };
+    model.reply = (request) => failing[request.body.model] ?? groupAll(request);
+    const { id } = (await ask({ type: "cluster" })).body.job;
+    expect((await finished(id)).status).toBe("completed");
+    expect(model.requests.map((r) => r.body.model)).toEqual(["small", "retired", "large"]);
+    const row = await stack.db.aiJob.findUniqueOrThrow({ where: { id } });
+    expect(row.usage).toMatchObject({ model: "large" }); // the one that answered
   });
 
   it("doesn't repeat a request that can't succeed", async () => {

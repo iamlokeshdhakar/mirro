@@ -4,23 +4,23 @@ import type { ModelAnswer, ModelProvider, ModelRequest, ProviderSettings } from 
 
 export class AnthropicProvider implements ModelProvider {
   readonly name = "anthropic";
-  readonly model: string;
+  readonly models: readonly string[];
   private readonly client: Anthropic;
   private readonly maxOutputTokens: number;
 
-  constructor({ apiKey, model, maxOutputTokens, baseURL }: ProviderSettings) {
-    this.model = model;
+  constructor({ apiKey, models, maxOutputTokens, baseURL }: ProviderSettings) {
+    this.models = models;
     this.maxOutputTokens = maxOutputTokens;
     // The queue does the retrying, where it is visible and limited. Two layers would multiply.
     this.client = new Anthropic({ apiKey, maxRetries: 0, ...(baseURL ? { baseURL } : {}) });
   }
 
-  async ask({ system, content, schema, signal }: ModelRequest): Promise<ModelAnswer> {
+  async ask({ model, system, content, schema, signal }: ModelRequest): Promise<ModelAnswer> {
     const message = await this.client.messages
       // Streamed, because a connection that stays silent for minutes may be cut on the way.
       .stream(
         {
-          model: this.model,
+          model,
           max_tokens: this.maxOutputTokens,
           system,
           messages: [{ role: "user", content }],

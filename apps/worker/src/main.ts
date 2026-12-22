@@ -10,7 +10,7 @@ const provider = await createProvider(env);
 const worker = createAiWorker(env, db, provider, log);
 
 await worker.listen(env.PORT);
-log.info({ provider: provider.name, model: provider.model }, "worker ready");
+log.info({ provider: provider.name, models: provider.models }, "worker ready");
 onShutdown(log, async () => {
   await worker.close();
   await db.$disconnect();

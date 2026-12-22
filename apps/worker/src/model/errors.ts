@@ -31,7 +31,8 @@ export function fromProvider(error: unknown): JobError {
     return make("The AI provider's account has no credit left.", false);
   if (status === 401 || status === 403)
     return make("The AI provider refused this server's key.", false);
-  if (status === 404) return make("The AI model set for this server doesn't exist.", false);
+  // Providers retire models. The next attempt asks the next model, if there is one.
+  if (status === 404) return make("The AI model set for this server doesn't exist.", true);
   if (status === 413)
     return make("That is too much text for the AI model. Select fewer notes.", false);
   if (status === 429) return make("The AI provider is busy. Try again in a minute.", true);

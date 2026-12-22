@@ -64,6 +64,7 @@ export const workerEnv = z.object({
   /** Without a key and a model it counts as none. Boards must not go down with the AI. */
   AI_PROVIDER: z.enum(["openai", "anthropic", "none"]).default("none"),
   AI_API_KEY: z.string().optional(),
+  /** One name, or several with commas between them: see modelFor() in the worker. */
   AI_MODEL: z.string().optional(),
   /** Any endpoint that speaks OpenAI's or Anthropic's API. Unset means their own. */
   AI_BASE_URL: z.url().optional(),

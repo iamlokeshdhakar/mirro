@@ -5,23 +5,30 @@ import type { ModelAnswer, ModelProvider, ModelRequest, ProviderSettings } from 
 /** OpenAI, and every provider that offers the same API at its own address (AI_BASE_URL). */
 export class OpenAiProvider implements ModelProvider {
   readonly name = "openai";
-  readonly model: string;
+  readonly models: readonly string[];
   private readonly client: OpenAI;
   private readonly maxOutputTokens: number;
 
-  constructor({ apiKey, model, maxOutputTokens, baseURL }: ProviderSettings) {
-    this.model = model;
+  constructor({ apiKey, models, maxOutputTokens, baseURL }: ProviderSettings) {
+    this.models = models;
     this.maxOutputTokens = maxOutputTokens;
     // The queue does the retrying, where it is visible and limited. Two layers would multiply.
     this.client = new OpenAI({ apiKey, maxRetries: 0, ...(baseURL ? { baseURL } : {}) });
   }
 
-  async ask({ system, content, schema, schemaName, signal }: ModelRequest): Promise<ModelAnswer> {
+  async ask({
+    model,
+    system,
+    content,
+    schema,
+    schemaName,
+    signal,
+  }: ModelRequest): Promise<ModelAnswer> {
     // Chat Completions and not the newer Responses API, because other providers offer this one.
     const completion = await this.client.chat.completions
       .create(
         {
-          model: this.model,
+          model,
           max_completion_tokens: this.maxOutputTokens,
           messages: [
             { role: "system", content: system },

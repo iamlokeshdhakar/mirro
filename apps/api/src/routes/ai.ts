@@ -5,7 +5,7 @@ import { createAiJobSchema, type AiJobView } from "@mirro/schemas";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { isUniqueViolation } from "../accounts.ts";
-import { recordActivity, requireBoard, type AppContext } from "../context.ts";
+import { requireBoard, type AppContext } from "../context.ts";
 
 const toView = (job: AiJob): AiJobView => ({
   id: job.id,
@@ -85,7 +85,7 @@ export function aiRoutes(app: FastifyInstance, ctx: AppContext) {
       });
       throw new HttpError(503, "ai_queue_unavailable", message);
     }
-    recordActivity(ctx, request, boardId, user.id, "ai.requested", { type });
+    ctx.activity.record(boardId, user.id, "ai.requested", { type });
     return reply.status(202).send({ job: toView(job) });
   });
 

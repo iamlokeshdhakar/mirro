@@ -1,9 +1,10 @@
 import { getBoardAccess, readToken, type TokenUser } from "@mirro/auth";
 import { HttpError, type ApiEnv } from "@mirro/config";
-import type { Database, Prisma } from "@mirro/database";
+import type { Database } from "@mirro/database";
 import { can, type BoardAction, type Role } from "@mirro/schemas";
 import type { FastifyRequest } from "fastify";
 import { z } from "zod";
+import type { ActivityLog } from "./activity-log.ts";
 import type { AiQueue } from "./ai-queue.ts";
 import type { RealtimeClient } from "./realtime-client.ts";
 
@@ -15,6 +16,7 @@ export interface AppContext {
   db: Database;
   realtime: RealtimeClient;
   aiQueue: AiQueue;
+  activity: ActivityLog;
 }
 
 /**
@@ -70,18 +72,4 @@ export async function requireBoard(
     );
   }
   return { user, role: access.role, boardId };
-}
-
-/** The audit trail. A failure here is logged and never undoes what the user did. */
-export function recordActivity(
-  ctx: AppContext,
-  request: FastifyRequest,
-  boardId: string,
-  userId: string,
-  action: string,
-  metadata: Prisma.InputJsonObject = {},
-) {
-  ctx.db.boardActivity
-    .create({ data: { boardId, userId, action, metadata }, select: { id: true } })
-    .catch((err: unknown) => request.log.warn({ err, boardId, action }, "activity not recorded"));
 }

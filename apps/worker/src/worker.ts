@@ -131,7 +131,7 @@ export function createAiWorker(env: WorkerEnv, db: Database, provider: ModelProv
         service: "worker",
         redis: ready,
         provider: provider.name,
-        model: provider.model,
+        models: provider.models,
       }),
     );
   });

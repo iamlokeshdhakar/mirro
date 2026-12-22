@@ -8,8 +8,8 @@ Only results of runs that took place. Last updated 22 December 2026.
 
 | Command                 | What it covers                                                                                                                                                                                                 | Result        |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                                                  | 69 of 69 pass |
-| `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                                          | 63 of 63 pass |
+| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                                                  | 72 of 72 pass |
+| `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                                          | 64 of 64 pass |
 | `pnpm test:e2e`         | 34 journeys in Chromium: two people live, all object types, the bars and colors, offline, dashboard, roles, AI, a simulated phone, accessibility rules, a server that wakes up. Run against the packed server. | 34 of 34 pass |
 | `pnpm check:live`       | the evaluator's steps from the outside, against the services started like in production, on one machine                                                                                                        | pass          |
 
@@ -17,7 +17,9 @@ In the AI tests, the model is a stand-in that returns prepared answers (`tests/d
 
 ## On the live link
 
-Tried by hand with one browser on a desktop, at `mirro-aiopen.vercel.app`, on 22 December 2026 between 9:23 and 9:27 IST. The website ran on Vercel and the server on Render's free plan, both from the `main` branch.
+Tried by hand with one browser on a desktop, at `mirro-aiopen.vercel.app`, on 22 December 2026. The website ran on Vercel and the server on Render's free plan, both from the `main` branch.
+
+**Between 9:23 and 9:27 IST:**
 
 | Step                                                      | Seen                                                                                        |
 | --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
@@ -31,7 +33,18 @@ Tried by hand with one browser on a desktop, at `mirro-aiopen.vercel.app`, on 22
 | Group notes with the AI                                   | the request went through the queue and came back with "isn't set up", because no key is set |
 | Colors for a new note                                     | **broken:** they overlapped                                                                 |
 
-The later version fixes the colors and the slow guest start. A database 100 ms away was imitated on one machine: a guest start took 1.5 s before and 0.75 s after, because it makes 7 trips to the database and not 15. **These fixes were not yet tried on the live link.**
+**Between 9:47 and 9:52 IST**, with the fixes for the colors and the guest start, and with an AI key:
+
+| Step                                                                | Seen                                                                      |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Continue as a guest                                                 | the sample board opens, without the notice that appears after 4 s         |
+| Colors for a new note                                               | all eight side by side                                                    |
+| `databaseMs` in `/api/health`                                       | 1,406 on a new connection, then 213: the database is far from the server  |
+| Group notes, `gemini-3.5-flash`                                     | **failed** after three attempts: "The AI provider is busy"                |
+| Summarize, a minute later                                           | **failed** after about 35 s: "The AI provider can't be reached right now" |
+| Draw a diagram (frontend, gateway, auth, PostgreSQL, Redis, worker) | **failed** after about 15 s with the same message                         |
+
+The provider accepted the key and knew the model, or the messages would have been others. The board was not changed by any of the three. The next version asks several models in turn. **It was not yet tried on the live link.**
 
 ## Load
 
@@ -70,11 +83,31 @@ Render's free plan gives 0.1 processor and 512 MB. The packed server was run wit
 | A live edit reaches another person meanwhile, p50 / p95      | 68 / 259 ms                                   |
 | Most memory used                                             | 239 MB in this run, 317 MB in an earlier one  |
 
+**Again after the change to the permission checks**, once each, with the same limits:
+
+| Measured                                                              | Database next to the server | Database 210 ms away |
+| --------------------------------------------------------------------- | --------------------------- | -------------------- |
+| 100 creations in one moment, right after a start: the last one stored | 10.1 s                      | 4.9 s                |
+| The same again, three more times                                      | 3.3 to 5.0 s                | 2.7 to 5.1 s         |
+
+All 800 were stored. The two columns differ by chance more than by the database: the processor is the limit.
+
 Requests queue and none is refused. A caller that gives up after less than the times above would see a failure.
 
 **Redis lost everything** while one AI request ran and one waited (process killed, started again empty): objects could still be created, new AI requests got a clear "try again" (503), the running one finished, and the waiting one was put back and finished after 42 s.
 
 **Doing nothing:** no connection to PostgreSQL stays open, so it can fall asleep.
+
+### With a database far away
+
+The live server needs about 0.2 s for one trip to its database. This was copied on one machine, without the limit on the processor, by a small program that delays everything to and from PostgreSQL.
+
+| 100 creations in one moment | Before                            | After                  |
+| --------------------------- | --------------------------------- | ---------------------- |
+| Right after a start         | **97 failed**, the last at 18.9 s | all stored after 1.9 s |
+| The same again              | all stored after 17.6 and 21.5 s  | all stored after 0.8 s |
+
+A guest start with a trip of 0.1 s took 1.5 s before and 0.75 s after: 7 trips and not 15.
 
 ### A board with 1,000 objects
 
