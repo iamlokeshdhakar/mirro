@@ -50,6 +50,49 @@ test("draws every kind of object with its tool", async ({ browser, page }) => {
   await a.close();
 });
 
+for (const [device, viewport] of Object.entries({
+  desktop: { width: 1280, height: 800 },
+  phone: { width: 390, height: 844 },
+})) {
+  test(`shows every note color side by side on a ${device}`, async ({ browser, page }) => {
+    const a = await Person.open(browser, await newSession(page), "owner");
+    await a.page.setViewportSize(viewport);
+    await a.tool("Sticky note");
+    const colors = a.page.getByRole("group", { name: "Note color" }).getByRole("button");
+    const boxes = await Promise.all(
+      (await colors.all()).map(async (c) => (await c.boundingBox())!),
+    );
+    expect(boxes.length).toBeGreaterThan(5);
+    boxes.forEach((one, i) => {
+      expect(one.x).toBeGreaterThanOrEqual(0);
+      expect(one.x + one.width).toBeLessThanOrEqual(viewport.width);
+      for (const other of boxes.slice(i + 1)) {
+        const apart =
+          Math.abs(one.x - other.x) >= one.width || Math.abs(one.y - other.y) >= one.height;
+        expect(apart).toBe(true);
+      }
+    });
+    await colors.last().click(); // also proves that nothing covers it
+    await expect(colors.last()).toHaveAttribute("aria-pressed", "true");
+    await a.close();
+  });
+}
+
+test("puts the selection's bar away while a drawing tool is in hand", async ({ browser, page }) => {
+  const session = await newSession(page);
+  await createObject(page, session, { type: "text", x: 0, y: 0, w: 200, h: 40, text: "Words" });
+  const a = await Person.open(browser, session, "owner");
+  const bar = a.page.getByRole("toolbar", { name: "Selection" });
+  await a.objects("text").click();
+  await expect(bar).toBeVisible();
+  await expect(bar.locator(":scope > :first-child")).toHaveRole("button"); // not a stray line
+  await a.tool("Rectangle");
+  await expect(bar).toBeHidden();
+  await a.tool("Select");
+  await expect(bar).toBeVisible();
+  await a.close();
+});
+
 test("selects, resizes, restyles, duplicates and undoes", async ({ browser, page }) => {
   const session = await newSession(page);
   await createObject(page, session, { type: "rect", x: 0, y: 0, w: 200, h: 100, text: "Box" });

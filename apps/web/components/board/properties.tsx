@@ -37,8 +37,13 @@ export function Properties() {
   const selection = useUi((s) => s.selection);
   const camera = useUi((s) => s.camera);
   const size = useUi((s) => s.size);
+  // With a drawing tool in hand, the bar would only cover the place to draw.
   const busy = useUi(
-    (s) => Object.keys(s.dragged).length > 0 || s.marquee !== null || s.drawing !== null,
+    (s) =>
+      (s.tool !== "select" && s.tool !== "pan") ||
+      Object.keys(s.dragged).length > 0 ||
+      s.marquee !== null ||
+      s.drawing !== null,
   );
   const selected = selection.map((id) => connection.store.get(id)).filter((o) => o !== undefined);
   const bounds = boundsOf(selected.map((o) => rectOnScreen(o, connection.store.get)));
@@ -141,7 +146,7 @@ export function Properties() {
       )}
       {!types.has("connector") && !types.has("frame") && (
         <>
-          <Divider />
+          {all("sticky") || all("rect", "ellipse") ? <Divider /> : null}
           <Swatches
             label="Text color"
             letter

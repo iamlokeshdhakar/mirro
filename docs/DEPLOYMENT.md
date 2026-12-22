@@ -8,7 +8,7 @@ Browser ── https ──> Vercel: website ── /api/* ──> Render: one s
    └────────────── wss (live edits) ──────────────────────^        └──> AI provider
 ```
 
-> **State of this guide.** The server's build steps and start were run in empty folders on a computer, with an empty database, and with the processor and memory limited to what Render's free plan gives. `docker build` itself and every step in the hosts' dashboards are **untested**, and nothing is live yet. Button names are from the hosts' documentation of December 2026.
+> **State of this guide.** These steps were followed on 22 December 2026, and the site is live. "If Render asks for a card" is untested. Button names are from the hosts' documentation of December 2026.
 
 **If a site asks for a payment card, stop there and don't enter one.** None of these plans needs one according to their pages. Render's support has said in its forum that it may still ask some accounts for a card to check who they are. See [If Render asks for a card](#if-render-asks-for-a-card).
 
@@ -49,7 +49,7 @@ Leave billing off, then nothing can cost money. In exchange, Google may use what
    | `AI_API_KEY`      | the AI key from step 3. Without one, leave it empty. |
 
 5. Press **Deploy Blueprint**. Open the service `mirro` and wait until it says **Live**. The first time it builds everything and takes longer.
-6. At the top is an address such as `https://mirro-ab12.onrender.com`. This is your **server address**. Open it with `/api/health` at the end. You should see `"database":true` and `"redis":true`.
+6. At the top is an address such as `https://mirro-ab12.onrender.com`. This is your **server address**. Open it with `/api/health` at the end. You should see `"database":true` and `"redis":true`. `databaseMs` is the time of one small database query. If it stays above 100 when you reload, check that Neon and Render are both in Singapore: every request makes several such trips.
 
 ## 5. Website: Vercel
 
@@ -81,7 +81,7 @@ pnpm check:live https://your-live-link.vercel.app
 
 ## What free means here
 
-- **The server sleeps** after 15 minutes without a visitor, and Render needs about a minute to start it again. The first request in that time waits and then works: Vercel holds it for up to 2 minutes. Someone who opens the website sees "Waking up the server". A board that is open keeps it awake.
+- **The server sleeps** after 15 minutes without a visitor, and Render needs about a minute to start it again. The first request in that time waits and then works: Vercel holds it for up to 2 minutes. Someone who signs in meanwhile sees a notice that the server has to start first. A board that is open keeps it awake.
 - **It is small:** a tenth of a processor. 100 creations at the same moment all arrive, the last one after 3 to 6 seconds. [Measured](TEST_REPORT.md#on-a-tenth-of-a-processor).
 - **Render** gives 750 hours a month, which is one server all month long. Don't add a second free web service to the same account.
 - **Neon** gives 100 compute hours a month, which is about 400 hours of its smallest size. The database falls asleep after 5 minutes without a request, and Mirro asks it nothing while nobody works.

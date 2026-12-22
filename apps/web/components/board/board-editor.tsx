@@ -20,7 +20,7 @@ import { BoardSkeleton, Notice } from "./board-loader";
 import { Canvas } from "./canvas";
 import { CommentsPanel } from "./comments-panel";
 import { Properties } from "./properties";
-import { Toolbar } from "./toolbar";
+import { NoteColors, Toolbar } from "./toolbar";
 import { TopBar } from "./top-bar";
 import { useShortcuts } from "./use-shortcuts";
 import { ZoomControls } from "./zoom-controls";
@@ -87,6 +87,7 @@ function Workspace() {
           <Canvas />
           {loaded && <FirstView />}
           <Toolbar />
+          <NoteColors />
           <Properties />
           <ZoomControls />
           <EmptyHint />

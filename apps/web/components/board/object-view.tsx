@@ -148,7 +148,10 @@ function TextContent({ object, editing }: { object: BoardObject; editing: boolea
 function FrameTitle({ object, editing }: { object: BoardObject; editing: boolean }) {
   return (
     <div
-      className="absolute -top-7 left-0 max-w-full truncate text-sm font-medium"
+      className={cn(
+        "absolute -top-7 left-0 max-w-full truncate text-sm font-medium",
+        !editing && "select-none",
+      )}
       style={{ color: styleOf(object).textColor }}
     >
       {editing ? <TextEditor object={object} singleLine /> : object.text || "Frame"}

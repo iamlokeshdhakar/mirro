@@ -3,7 +3,10 @@
 import { useEffect } from "react";
 import { useWaking } from "@/lib/api";
 
-/** Says why nothing seems to happen while the server wakes up. */
+/**
+ * Says why nothing seems to happen when an answer takes long. The browser can't tell a sleeping
+ * server from a slow one, so the text doesn't claim to know.
+ */
 export function WakingNotice() {
   const waiting = useWaking((s) => s.waiting > 0);
   return (
@@ -15,7 +18,8 @@ export function WakingNotice() {
         >
           <span className="size-2 shrink-0 animate-pulse rounded-full bg-primary-foreground" />
           <span>
-            Waking up the server. It sleeps when nobody uses it, and this can take about a minute.
+            Still working on it. If nobody used Mirro for a while, the server has to start first,
+            and that can take about a minute.
           </span>
         </div>
       )}

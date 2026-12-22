@@ -13,7 +13,7 @@ async function asleep(page: Page, answer: { status: number; body: string }) {
   );
   return () => void (awake = true);
 }
-const NOTICE = "Waking up the server";
+const NOTICE = "Still working on it";
 
 for (const [host, answer] of Object.entries({
   "a loading page": { status: 200, body: "<h1>Service waking up</h1>" },

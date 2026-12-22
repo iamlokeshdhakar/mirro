@@ -58,6 +58,13 @@ describe("accounts", () => {
     const token = response.headers.get("set-cookie")!.match(/mirro_session=([^;]+)/)![1]!;
     const { body } = await call(stack, token, "GET", `/api/boards/${boardId}/objects`);
     expect(body.objects.length).toBeGreaterThan(10);
+    const boards = await call(stack, token, "GET", "/api/boards");
+    expect(boards.body.boards).toMatchObject([
+      { id: boardId, title: "Welcome to Mirro", role: "owner" },
+    ]);
+    const note = { type: "sticky", x: 0, y: 0, text: "Mine" };
+    const added = await call(stack, token, "POST", `/api/boards/${boardId}/objects`, note);
+    expect(added.status).toBe(201);
   });
 
   it("opens a browser session with a role token, and only with a valid one", async () => {

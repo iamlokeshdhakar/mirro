@@ -2,18 +2,36 @@
 
 Only results of runs that took place. Last updated 22 December 2026.
 
-**Not run yet:** anything on a live deployment, `docker build` (its steps were run in empty folders), `prisma migrate deploy`, a real AI model, and real phones or tablets.
+**Not run yet:** on the live link, two people at once, the evaluation endpoints and waking up from sleep. Anywhere: `prisma migrate deploy`, a real AI model, and real phones or tablets.
 
 ## Automated tests
 
-| Command                 | What it covers                                                                                                                                                                            | Result        |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                             | 69 of 69 pass |
-| `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                     | 63 of 63 pass |
-| `pnpm test:e2e`         | 31 journeys in Chromium: two people live, all object types, offline, dashboard, roles, AI, a simulated phone, accessibility rules, a server that wakes up. Run against the packed server. | 31 of 31 pass |
-| `pnpm check:live`       | the evaluator's steps from the outside, against the services started like in production, on one machine                                                                                   | pass          |
+| Command                 | What it covers                                                                                                                                                                                                 | Result        |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                                                  | 69 of 69 pass |
+| `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                                          | 63 of 63 pass |
+| `pnpm test:e2e`         | 34 journeys in Chromium: two people live, all object types, the bars and colors, offline, dashboard, roles, AI, a simulated phone, accessibility rules, a server that wakes up. Run against the packed server. | 34 of 34 pass |
+| `pnpm check:live`       | the evaluator's steps from the outside, against the services started like in production, on one machine                                                                                                        | pass          |
 
 In the AI tests, the model is a stand-in that returns prepared answers (`tests/doubles/fake-model.ts`). Everything around it is real.
+
+## On the live link
+
+Tried by hand with one browser on a desktop, at `mirro-aiopen.vercel.app`, on 22 December 2026 between 9:23 and 9:27 IST. The website ran on Vercel and the server on Render's free plan, both from the `main` branch.
+
+| Step                                                      | Seen                                                                                        |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Start page and its demo, `/api/health`                    | open, database and Redis both answer                                                        |
+| Continue as a guest                                       | works, but took longer than 4 s                                                             |
+| Make a board                                              | opens and says "Synced"                                                                     |
+| Frame, rectangle, ellipse, note, text, connector          | all six drawn with their tools                                                              |
+| Type, move, resize                                        | works, and the connector follows a moved note                                               |
+| Delete, undo, redo                                        | works                                                                                       |
+| Read the board through the REST API, then reload the page | all six objects are there, with the right values                                            |
+| Group notes with the AI                                   | the request went through the queue and came back with "isn't set up", because no key is set |
+| Colors for a new note                                     | **broken:** they overlapped                                                                 |
+
+The later version fixes the colors and the slow guest start. A database 100 ms away was imitated on one machine: a guest start took 1.5 s before and 0.75 s after, because it makes 7 trips to the database and not 15. **These fixes were not yet tried on the live link.**
 
 ## Load
 

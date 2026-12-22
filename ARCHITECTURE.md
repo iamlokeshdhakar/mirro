@@ -232,7 +232,7 @@ In the browser, only objects near the screen exist in the page, and each one lis
 | The AI worker, in the middle     | The request stays in work a little longer                                                         | The queue gives it to a worker again, at most a few times, then it fails with a message                                                 |
 | The network of one person        | "Offline". They go on editing.                                                                    | Section 6                                                                                                                               |
 | An answer to a `POST` gets lost  | The caller doesn't know if it worked                                                              | The same request with the same `Idempotency-Key` returns the same object                                                                |
-| The container sleeps             | "Waking up the server", or the stored copy of the board                                           | Requests are repeated by themselves, if nobody can have acted on them                                                                   |
+| The container sleeps             | A notice that the server has to start first, or the stored copy of the board                      | Requests are repeated by themselves, if nobody can have acted on them                                                                   |
 
 ## 15. What was given up for what
 

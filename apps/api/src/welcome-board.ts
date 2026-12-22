@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { createObject, newDocumentWith } from "@mirro/crdt";
+import { toBytes, type Database } from "@mirro/database";
 import type { Actor, CreateObjectInput } from "@mirro/schemas";
-import type { AppContext } from "./context.ts";
+import { placeholderEmail } from "./accounts.ts";
 
 const YELLOW = "#FDE68A";
 const PINK = "#FBCFE8";
@@ -16,7 +19,7 @@ const note = (x: number, y: number, text: string, fill: string): CreateObjectInp
   style: { fill },
 });
 
-/** A sprint retrospective to try things on. Made through the same service as any API call. */
+/** A sprint retrospective to try things on. */
 const CONTENT: CreateObjectInput[] = [
   {
     type: "text",
@@ -50,10 +53,37 @@ const CONTENT: CreateObjectInput[] = [
   note(1130, 230, "We heard about the outage from a customer", BLUE),
 ];
 
-export async function addWelcomeBoard(ctx: AppContext, workspaceId: string, owner: Actor) {
-  const board = await ctx.db.board.create({
-    data: { workspaceId, title: "Welcome to Mirro", createdById: owner.id },
+/**
+ * A guest account with its workspace and a filled sample board.
+ *
+ * Everything is written in one transaction of a few statements, because each statement is a
+ * trip to the database and somebody is looking at a button meanwhile. The board's content is
+ * simply the first row of its update log. Going around the realtime service is safe here and
+ * nowhere else: until this commits nobody knows the board's id, so it can't be open.
+ */
+export async function createGuest(db: Database, name: string) {
+  const user = {
+    id: randomUUID(),
+    name,
+    email: placeholderEmail("guest"),
+    isGuest: true,
+  };
+  const workspaceId = randomUUID();
+  const boardId = randomUUID();
+  const owner: Actor = { id: user.id, name };
+  const content = newDocumentWith((doc) => {
+    for (const input of CONTENT) createObject(doc, input, owner);
   });
-  await Promise.all(CONTENT.map((input) => ctx.realtime.createObject(board.id, input, owner)));
-  return board.id;
+  await db.$transaction([
+    db.user.createMany({ data: user }),
+    db.workspace.createMany({
+      data: { id: workspaceId, name: `${name}'s workspace`, ownerId: user.id },
+    }),
+    db.workspaceMember.createMany({ data: { workspaceId, userId: user.id, role: "owner" } }),
+    db.board.createMany({
+      data: { id: boardId, workspaceId, title: "Welcome to Mirro", createdById: user.id },
+    }),
+    db.boardUpdate.createMany({ data: { boardId, updateBinary: toBytes(content) } }),
+  ]);
+  return { user, boardId };
 }

@@ -5,7 +5,7 @@ import type { PrismaClient } from "./generated/client.ts";
 const KEPT_SNAPSHOTS = 2;
 
 /** Prisma types byte columns with this narrower buffer type. */
-const toBytes = (data: Uint8Array) => new Uint8Array(data);
+export const toBytes = (data: Uint8Array) => new Uint8Array(data);
 
 export async function appendUpdate(db: PrismaClient, boardId: string, update: Uint8Array) {
   await db.boardUpdate.create({

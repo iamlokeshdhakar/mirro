@@ -42,4 +42,7 @@ These were found by running the code, and each has a test or a check now.
 - A double click on a note made a new note instead of opening it.
 - An open board didn't survive a reload while offline.
 - With all services at one port, a stopping server waited 10 seconds for its own live connections and was then cut off.
+- On the live link, the colors for a new note overlapped on a desktop and were cut off on a phone. No test had looked at them.
+- On the live link, starting as a guest took several seconds: 15 trips to the database, one after the other. Now it is 7.
+- The notice about a sleeping server also appeared when the server was only slow.
 - The production build for both hosts would have failed, because a root install script ran without the files it needs.

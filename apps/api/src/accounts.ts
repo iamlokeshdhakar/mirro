@@ -13,7 +13,7 @@ export async function createWorkspace(tx: Tx, ownerId: string, name: string) {
 
 export async function createUserWithWorkspace(
   db: Database,
-  input: { name: string; email: string; passwordHash: string | null; isGuest?: boolean },
+  input: { name: string; email: string; passwordHash: string },
 ) {
   return db.$transaction(async (tx) => {
     const user = await tx.user.create({ data: input });

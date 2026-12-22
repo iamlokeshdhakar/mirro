@@ -78,15 +78,22 @@ export function Toolbar() {
           </IconButton>
         </>
       )}
-      {tool === "sticky" && canEdit && <NoteColors />}
     </div>
   );
 }
 
-function NoteColors() {
+/** Beside the toolbar and not inside it: on a phone the toolbar scrolls, which cuts off its children. */
+export function NoteColors() {
   const noteColor = useUi((s) => s.noteColor);
+  const shown = useUi((s) => s.tool === "sticky");
+  const canEdit = useCanEdit();
+  if (!canEdit || !shown) return null;
   return (
-    <div className="fixed bottom-16 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-xl border bg-card p-2 shadow-md md:absolute md:top-16 md:bottom-auto md:left-full md:ml-2 md:grid md:translate-x-0 md:grid-cols-2">
+    <div
+      role="group"
+      aria-label="Note color"
+      className="absolute bottom-30 left-1/2 z-20 flex -translate-x-1/2 gap-1.5 rounded-xl border bg-card p-2 shadow-md md:top-[calc(50%-8.5rem)] md:bottom-auto md:left-16 md:grid md:translate-x-0 md:grid-cols-2"
+    >
       {NOTE_COLORS.map(({ name, value }) => (
         <button
           key={value}

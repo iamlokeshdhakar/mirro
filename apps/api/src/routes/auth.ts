@@ -3,9 +3,9 @@ import { HttpError } from "@mirro/config";
 import { loginSchema, registerSchema, type UserView } from "@mirro/schemas";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { z } from "zod";
-import { createUserWithWorkspace, isUniqueViolation, placeholderEmail } from "../accounts.ts";
+import { createUserWithWorkspace, isUniqueViolation } from "../accounts.ts";
 import { requireUser, SESSION_COOKIE, type AppContext } from "../context.ts";
-import { addWelcomeBoard } from "../welcome-board.ts";
+import { createGuest } from "../welcome-board.ts";
 
 const toView = (u: UserView): UserView => ({
   id: u.id,
@@ -75,13 +75,7 @@ export function authRoutes(app: FastifyInstance, ctx: AppContext) {
     const { name } = z
       .object({ name: z.string().trim().min(1).max(80).default("Guest") })
       .parse(request.body ?? {});
-    const { user, workspace } = await createUserWithWorkspace(ctx.db, {
-      name,
-      email: placeholderEmail("guest"),
-      passwordHash: null,
-      isGuest: true,
-    });
-    const boardId = await addWelcomeBoard(ctx, workspace.id, user);
+    const { user, boardId } = await createGuest(ctx.db, name);
     await startSession(reply, user);
     return reply.status(201).send({ user: toView(user), boardId });
   });

@@ -148,10 +148,10 @@ The shape of each `result` is in `packages/schemas/src/ai.ts`.
 
 ## Health
 
-| Endpoint          | Answer                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------- |
-| `GET /api/health` | `200 { status, service, database, redis }`, or `503` when the database can't be reached       |
-| `GET /health`     | Only on the server's own address: the process is up. Never asks the database, so it can sleep |
+| Endpoint          | Answer                                                                                              |
+| ----------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/health` | `200 { status, service, database, databaseMs, redis }`, or `503` when the database can't be reached |
+| `GET /health`     | Only on the server's own address: the process is up. Never asks the database, so it can sleep       |
 
 ## Live connection
 

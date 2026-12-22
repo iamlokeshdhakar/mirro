@@ -67,15 +67,17 @@ export async function createApiServer(env: ApiEnv, db: Database, log: Logger, to
   });
 
   const health = async () => {
-    const [database, redis] = await Promise.all([
-      db.$queryRaw`SELECT 1`.then(
-        () => true,
-        () => false,
-      ),
-      ctx.aiQueue.isReady(),
-    ]);
+    const start = performance.now();
+    // One small query, so its time is about one trip to the database. A database in a far
+    // region shows up here as hundreds of milliseconds, and every request pays it many times.
+    const query = db.$queryRaw`SELECT 1`.then(
+      () => Math.round(performance.now() - start),
+      () => null,
+    );
+    const [databaseMs, redis] = await Promise.all([query, ctx.aiQueue.isReady()]);
+    const database = databaseMs !== null;
     // Without Redis only the AI features stop, so the service still counts as healthy.
-    return { status: database ? "ok" : "degraded", service: "api", database, redis };
+    return { status: database ? "ok" : "degraded", service: "api", database, databaseMs, redis };
   };
   app.get("/api/health", async (_request, reply) => {
     const state = await health();

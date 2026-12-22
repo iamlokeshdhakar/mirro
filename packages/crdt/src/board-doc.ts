@@ -115,6 +115,15 @@ function childMap(parent: ObjectMap, key: string): Y.Map<unknown> {
   return created;
 }
 
+/** A new document with some content, in the form that the update log stores. */
+export function newDocumentWith(fill: (doc: Y.Doc) => void) {
+  const doc = new Y.Doc();
+  fill(doc);
+  const update = Y.encodeStateAsUpdate(doc);
+  doc.destroy();
+  return update;
+}
+
 /**
  * Creating an id that already exists changes nothing and returns the same id. That is what
  * makes a retried API request safe: the retry carries the same id.
