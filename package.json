@@ -8,7 +8,6 @@
   },
   "packageManager": "pnpm@10.28.0",
   "scripts": {
-    "postinstall": "pnpm --filter @mirro/database generate",
     "dev": "pnpm --parallel --filter \"./apps/*\" dev",
     "build": "pnpm --filter @mirro/web build",
     "db:migrate": "node --env-file-if-exists=.env packages/database/node_modules/prisma/build/index.js migrate deploy --config packages/database/prisma.config.ts",
@@ -19,13 +18,15 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:e2e": "pnpm --filter @mirro/tests exec playwright test"
+    "test:e2e": "pnpm --filter @mirro/tests exec playwright test",
+    "check:live": "node tests/check-live.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.3",
+    "railway": "^3.26.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"

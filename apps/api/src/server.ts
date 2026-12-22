@@ -58,6 +58,12 @@ export async function createApiServer(env: ApiEnv, db: Database, log: Logger) {
     }
   });
 
+  // The website's host sits in front of the API and may keep replies that don't forbid it. Every
+  // reply here depends on who asks, so none may be kept.
+  app.addHook("onSend", async (_request, reply) => {
+    reply.header("Cache-Control", "no-store");
+  });
+
   const health = async () => {
     const [database, redis] = await Promise.all([
       db.$queryRaw`SELECT 1`.then(

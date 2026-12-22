@@ -42,7 +42,7 @@ test("offline edits survive closing and reopening the page without a connection"
   await a.addNote("Online", 300, 200);
   await a.synced();
   // The first visit installs the service worker; the second stores the page through it.
-  await a.page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+  await a.page.evaluate("navigator.serviceWorker.ready.then(() => {})");
   await a.page.reload();
   await a.synced();
 

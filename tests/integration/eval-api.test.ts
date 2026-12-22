@@ -157,6 +157,15 @@ describe("evaluation API contract", () => {
     expect((await call(stack, tokens.owner, "GET", path)).body.objects).toHaveLength(1);
   });
 
+  it("forbids proxies to keep any reply", async () => {
+    const { boardId, tokens } = await newSession(stack);
+    const board = `${stack.api}/api/boards/${boardId}/objects`;
+    for (const headers of [{ authorization: `Bearer ${tokens.owner}` }, undefined]) {
+      const response = await fetch(board, headers ? { headers } : {});
+      expect(response.headers.get("cache-control")).toBe("no-store");
+    }
+  });
+
   it("doesn't offer the session endpoint when the flag is off", async () => {
     const other = await startStack({ ENABLE_EVAL_API: "false" });
     expect((await call(other, null, "POST", "/api/eval/session")).status).toBe(404);

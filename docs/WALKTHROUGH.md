@@ -44,13 +44,13 @@ The browser calls the same `createObject()` on its own copy. There is one implem
 
 Open `packages/crdt/src/board-doc.ts`. The tests in `board-doc.test.ts` under "concurrent edits" show each case.
 
-| Case | Result | Reason |
-| --- | --- | --- |
-| Different objects | Both kept | Different keys in the `objects` map |
-| Same object, different properties | Both kept | Each object is a `Y.Map`, not one JSON value |
-| Same note, both typing | Both texts kept | The text is a `Y.Text`, merged by letter |
-| Both move the same object | One position wins, the same on every screen | One key can hold only one value. Yjs picks the winner by client id, not by clock |
-| One deletes, one edits | The deletion wins | The edit lands inside a map that is no longer in the document |
+| Case                              | Result                                      | Reason                                                                           |
+| --------------------------------- | ------------------------------------------- | -------------------------------------------------------------------------------- |
+| Different objects                 | Both kept                                   | Different keys in the `objects` map                                              |
+| Same object, different properties | Both kept                                   | Each object is a `Y.Map`, not one JSON value                                     |
+| Same note, both typing            | Both texts kept                             | The text is a `Y.Text`, merged by letter                                         |
+| Both move the same object         | One position wins, the same on every screen | One key can hold only one value. Yjs picks the winner by client id, not by clock |
+| One deletes, one edits            | The deletion wins                           | The edit lands inside a map that is no longer in the document                    |
 
 `replaceText()` matters here. Replacing a whole text would delete the letters somebody else is typing, so it changes only the part that differs.
 
@@ -101,11 +101,36 @@ Open `apps/web/lib/board/board-store.ts` and `apps/web/components/board/canvas.t
 
 **Alternative:** drawing on a `<canvas>`, or a library such as Konva or tldraw. **Why not:** HTML gives text editing, accessibility and testability for free. `<canvas>` wins with tens of thousands of objects on screen.
 
+## 8. Why Vercel and Railway together?
+
+Open `.railway/railway.ts` and `apps/web/next.config.ts`.
+
+The website is static pages, and Vercel is made for those. The realtime service is the opposite: one process that has to keep running, keep its connections open and keep live documents in memory.
+
+**Rejected: everything on Vercel.** Vercel can hold WebSockets in functions now, but it doesn't suit this design:
+
+- A connection ends when the function reaches its time limit, which is minutes on the free plan. Everyone would reconnect again and again.
+- Two people on the same board can land on different instances. Then no single process holds the document, which is the rule this whole design rests on.
+
+It would work with a different realtime service: every instance would exchange updates over Redis, and the database would decide the order. Hocuspocus has an extension for the first half. The browser, the API's routes and the update log would stay as they are.
+
+**Rejected: everything on Railway.** This would work and be simpler to set up. The website would lose Vercel's network, so pages would load from Singapore for everyone.
+
+**What does the split cost?** Two hosts to set up, and one more stop for each API request, because `/api/*` goes through Vercel. In return the session cookie belongs to one address, there is no CORS for the website, and the evaluation endpoints answer on the same link as the app. The WebSocket does **not** take that way: Vercel's documentation doesn't promise that a rewrite carries WebSockets to another host, so browsers connect to Railway directly. The API tells them where (`PUBLIC_REALTIME_URL`).
+
+**Two traps in the hosts' documentation:**
+
+- Vercel keeps replies from a forwarded address if their headers allow it. API replies depend on who asks, so the API sends `Cache-Control: no-store` on every one (`apps/api/src/server.ts`).
+- Railway's older `railway.json` files stop being read on 1 January 2027, while the app has to stay up until the end of that month. That is why the setup is in `.railway/railway.ts`.
+
+**Why only one realtime process?** It holds the documents. A second copy would hold different ones. This is the limit of the design: more boards need boards divided over several processes by board id.
+
 ## What went wrong, and how it was fixed
 
-Real failures from the build, each with a commit.
+Real failures from the build, found by running the code.
 
 1. **A confirmed object was lost.** A test created 25 objects and found 24 after a restart. Hocuspocus calls its `onChange` hook a moment after a change, so "is everything stored?" was asked before the change had been queued, and the answer was a wrong yes. The store now listens to the Yjs document itself, which reports a change while it happens. (`collaboration.ts`, `onLoadDocument`)
 2. **Sign-in requests never finished.** In Fastify, `reply` has a `then()` that waits until the response is sent. A helper returned `reply` and was awaited, so it waited for a response that could only be sent afterwards. (`routes/auth.ts`, `setCookie`)
 3. **Double-clicking a note created a new note.** The canvas captures the pointer on the first click, so the browser sends the double click to the canvas and not to the note. The canvas now looks up what is below the pointer. (`canvas.tsx`)
 4. **A stored board didn't open offline.** As a `[boardId]` route, Next.js treated the page as partly dynamic and asked the server for the rest. Now one static page serves every board and reads the id from the address. (`next.config.ts`)
+5. **The production build would have failed on both hosts.** A script in the root `package.json` generated the database client after every install. Hosts install only the parts they need, but the root script ran anyway, without its files. It showed up when the image's steps were run in an empty folder. The script now belongs to `packages/database`, so it runs exactly when that package is installed.

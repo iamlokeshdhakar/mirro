@@ -1,4 +1,4 @@
-import { errorHandler, type Logger, type RealtimeEnv } from "@mirro/config";
+import { errorHandler, listenHost, type Logger, type RealtimeEnv } from "@mirro/config";
 import type { Database } from "@mirro/database";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { Redis } from "ioredis";
@@ -76,7 +76,7 @@ export function createRealtimeServer(env: RealtimeEnv, db: Database, log: Logger
     hocuspocus,
     store,
     service,
-    listen: (port: number) => app.listen({ port, host: "0.0.0.0" }),
+    listen: (port: number) => app.listen({ port, host: listenHost() }),
     /** Closes connections and saves every open board before returning. */
     async close() {
       redis?.disconnect();
