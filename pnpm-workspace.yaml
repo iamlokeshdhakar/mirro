@@ -1,3 +1,10 @@
-allowBuilds:
-  sharp: false
-  unrs-resolver: false
+packages:
+  - "apps/*"
+  - "packages/*"
+  - "tests"
+
+# Packages whose install scripts may run. Everything else is blocked by pnpm.
+onlyBuiltDependencies:
+  - "@prisma/engines"
+  - "prisma"
+  - "esbuild"

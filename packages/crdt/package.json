@@ -1,0 +1,14 @@
+{
+  "name": "@mirro/crdt",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mirro/schemas": "workspace:*",
+    "yjs": "^13.6.33"
+  }
+}

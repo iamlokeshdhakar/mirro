@@ -1,36 +1,34 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mirro
 
-## Getting Started
+A real-time collaborative whiteboard with an AI facilitator. Many people edit one infinite canvas at once, keep working offline, and let the AI group notes, draw diagrams and summarize the board.
 
-First, run the development server:
+> Work in progress. This file is completed at the end of the build.
+
+## Run it locally
+
+You need Node 22.18 or newer, pnpm 10 (`corepack enable`), and Docker.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env         # then set AUTH_SECRET and INTERNAL_API_SECRET (openssl rand -hex 32)
+docker compose up -d         # PostgreSQL and Redis
+pnpm db:migrate
+pnpm dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Test it
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm typecheck && pnpm lint
+pnpm test:unit
+pnpm test:integration        # real PostgreSQL and Redis, database mirro_test
+pnpm test:e2e                # needs `pnpm dev` or a deployment, and `pnpm --filter @mirro/tests exec playwright install chromium`
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+The integration tests need their own database once:
 
-## Learn More
+```bash
+DATABASE_URL=postgresql://mirro:mirro@localhost:5432/mirro_test pnpm db:migrate
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[ARCHITECTURE.md](ARCHITECTURE.md) and [docs/WALKTHROUGH.md](docs/WALKTHROUGH.md) explain how it works and why.

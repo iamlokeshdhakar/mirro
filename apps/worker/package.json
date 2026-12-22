@@ -1,0 +1,21 @@
+{
+  "name": "@mirro/worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file-if-exists=../../.env --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mirro/auth": "workspace:*",
+    "@mirro/config": "workspace:*",
+    "@mirro/crdt": "workspace:*",
+    "@mirro/database": "workspace:*",
+    "@mirro/schemas": "workspace:*",
+    "bullmq": "^6.9.0",
+    "ioredis": "^6.2.0",
+    "zod": "^4.6.7"
+  }
+}

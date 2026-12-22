@@ -1,0 +1,25 @@
+{
+  "name": "@mirro/tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mirro/auth": "workspace:*",
+    "@mirro/config": "workspace:*",
+    "@mirro/crdt": "workspace:*",
+    "@mirro/database": "workspace:*",
+    "@mirro/schemas": "workspace:*"
+  },
+  "devDependencies": {
+    "@hocuspocus/provider": "^4.11.0",
+    "@playwright/test": "^1.66.1",
+    "@types/ws": "^8.18.2",
+    "fastify": "^5.12.10",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.4",
+    "yjs": "^13.6.33"
+  }
+}

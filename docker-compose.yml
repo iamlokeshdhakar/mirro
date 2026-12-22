@@ -1,0 +1,23 @@
+# PostgreSQL and Redis for local development: docker compose up -d
+# The services themselves run with: pnpm dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: mirro
+      POSTGRES_PASSWORD: mirro
+      POSTGRES_DB: mirro
+    ports: ["5432:5432"]
+    volumes:
+      - postgres:/var/lib/postgresql/data
+      - ./infrastructure/docker/create-test-database.sql:/docker-entrypoint-initdb.d/test.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mirro"]
+      interval: 5s
+  redis:
+    image: redis:7-alpine
+    # BullMQ needs noeviction: a queue must never lose keys to free memory.
+    command: redis-server --maxmemory-policy noeviction
+    ports: ["6379:6379"]
+volumes:
+  postgres:
