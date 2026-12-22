@@ -1,0 +1,21 @@
+{
+  "name": "@mirro/combined",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.ts",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mirro/api": "workspace:*",
+    "@mirro/config": "workspace:*",
+    "@mirro/database": "workspace:*",
+    "@mirro/realtime": "workspace:*",
+    "@mirro/worker": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

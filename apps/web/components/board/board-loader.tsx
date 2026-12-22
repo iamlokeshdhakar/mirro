@@ -59,6 +59,21 @@ async function openBoard(boardId: string): Promise<State> {
   }
 }
 
+/**
+ * Someone who has opened this board before doesn't wait for a slow or sleeping server: after a
+ * moment they get the copy on their device, and it syncs once the server answers.
+ */
+async function openSoon(boardId: string): Promise<State> {
+  const hasToken = location.hash.includes("token="); // may be for another person than the copy
+  const opening = openBoard(boardId);
+  const info = hasToken ? null : loadInfo(boardId);
+  if (!info) return opening;
+  const copy = new Promise<State>((resolve) =>
+    setTimeout(() => resolve({ kind: "ready", info }), 3_000),
+  );
+  return Promise.race([opening, copy]);
+}
+
 export function BoardLoader() {
   const [boardId, setBoardId] = useState("");
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -69,7 +84,7 @@ export function BoardLoader() {
     const boardId = location.pathname.split("/")[2] ?? "";
     let current = true;
     const open = async () => {
-      const next = await openBoard(boardId);
+      const next = await openSoon(boardId);
       if (!current) return;
       setBoardId(boardId);
       setState(next);

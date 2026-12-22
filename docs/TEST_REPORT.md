@@ -1,0 +1,82 @@
+# Test report
+
+Only results of runs that took place. Last updated 22 December 2026.
+
+**Not run yet:** anything on a live deployment, `docker build` (its steps were run in empty folders), `prisma migrate deploy`, a real AI model, and real phones or tablets.
+
+## Automated tests
+
+| Command                 | What it covers                                                                                                                                                                            | Result        |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `pnpm test:unit`        | validation, roles, document operations, snapshots, tokens, AI answers, layout                                                                                                             | 69 of 69 pass |
+| `pnpm test:integration` | evaluation API, live sync, offline merge, a killed process, accounts, AI jobs, the packed server on an empty database                                                                     | 63 of 63 pass |
+| `pnpm test:e2e`         | 31 journeys in Chromium: two people live, all object types, offline, dashboard, roles, AI, a simulated phone, accessibility rules, a server that wakes up. Run against the packed server. | 31 of 31 pass |
+| `pnpm check:live`       | the evaluator's steps from the outside, against the services started like in production, on one machine                                                                                   | pass          |
+
+In the AI tests, the model is a stand-in that returns prepared answers (`tests/doubles/fake-model.ts`). Everything around it is real.
+
+## Load
+
+`pnpm test:load`. Services, databases and the load generator shared **one machine with 4 cores** (Intel Xeon, 2.3 GHz), so there was no network in between. A real deployment will be slower by the time a request travels. These runs show how the code behaves, not what the live link reaches.
+
+Traffic: every person changes an object about 10 times a second over WebSocket, as when dragging. Two REST clients for each board create and change objects without a pause. In the end, every person's copy is compared with the server's.
+
+| Measured                                           | 5 boards × 8 people, 20 s | 10 boards × 10 people, 15 s |
+| -------------------------------------------------- | ------------------------- | --------------------------- |
+| Live edits                                         | 398 a second              | 981 a second                |
+| A live edit reaches another person, p50 / p95      | 2 / 12 ms                 | 6 / 23 ms                   |
+| REST create, p50 / p95                             | 13 / 33 ms                | 22 / 52 ms                  |
+| REST change, p50 / p95                             | 13 / 32 ms                | 21 / 51 ms                  |
+| REST requests                                      | 248 a second              | 398 a second                |
+| 100 creations in one moment, p50 / p95, five times | 237 / 472 ms              | 149 / 276 ms                |
+| Failed requests                                    | 0 of 5,450                | 0 of 6,458                  |
+| Lost WebSocket connections                         | 0 of 51                   | 0 of 111                    |
+| Boards where everyone ended with the same content  | 5 of 5                    | 10 of 10                    |
+
+A create is answered only after its row is in PostgreSQL. So the REST times are also the time it takes to store a change. No database error was logged.
+
+**Not measured:** the point where it breaks. The heavier run was still free of errors.
+
+### On a tenth of a processor
+
+Render's free plan gives 0.1 processor and 512 MB. The packed server was run with exactly these limits, enforced by the system. PostgreSQL, Redis and the load generator ran outside the limit on the same machine. **On the real host, the way to the database comes on top.**
+
+| Measured                                                     | Result                                        |
+| ------------------------------------------------------------ | --------------------------------------------- |
+| From start to ready, three starts                            | 4.0 to 4.1 s (Render's own part not included) |
+| `POST /api/eval/session`, the first request after a start    | 0.3 to 0.4 s                                  |
+| 100 creations in one moment, right after a start, twice      | all stored, the last one after 4.6 and 5.7 s  |
+| The same again, three more times each                        | all stored, the last one after 2.9 to 5.6 s   |
+| 300 creations in one moment on 5 boards, right after a start | all stored, the last one after 18.6 s         |
+| 10 people editing on 2 boards for 15 s, 100 edits a second   | 0 failed requests, 0 lost connections         |
+| A live edit reaches another person meanwhile, p50 / p95      | 68 / 259 ms                                   |
+| Most memory used                                             | 239 MB in this run, 317 MB in an earlier one  |
+
+Requests queue and none is refused. A caller that gives up after less than the times above would see a failure.
+
+**Redis lost everything** while one AI request ran and one waited (process killed, started again empty): objects could still be created, new AI requests got a clear "try again" (503), the running one finished, and the waiting one was put back and finished after 42 s.
+
+**Doing nothing:** no connection to PostgreSQL stays open, so it can fall asleep.
+
+### A board with 1,000 objects
+
+| Measured                                                   | Result                                          |
+| ---------------------------------------------------------- | ----------------------------------------------- |
+| Join it over WebSocket, p50 / p95                          | 21 / 23 ms                                      |
+| `GET` all objects, p50 / p95                               | 11 / 14 ms                                      |
+| Visible in the browser after opening the address           | 0.9 s                                           |
+| Moving the view, zoomed in                                 | 60 frames a second (100 of 1,000 objects drawn) |
+| Moving the view, or one object, with the whole board shown | 60 frames a second                              |
+| Dragging all 1,000 objects at once                         | 41 frames a second, 95% of frames within 50 ms  |
+
+Browser numbers: `node tests/load/canvas.ts`, Chromium without a screen, 1440 × 900.
+
+### Memory of each service
+
+| Service  | Just started | 100 people editing | Afterwards |
+| -------- | ------------ | ------------------ | ---------- |
+| API      | 178 MB       | 372 MB             | 205 MB     |
+| Realtime | 162 MB       | 327 MB             | 277 MB     |
+| Worker   | 193 MB       | 159 MB             | 159 MB     |
+
+"Afterwards" was read a minute later, while the last boards were still in memory. Boards leave memory a minute after their last use.

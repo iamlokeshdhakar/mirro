@@ -1,4 +1,13 @@
-import { errorHandler, listenHost, type Logger, type RealtimeEnv } from "@mirro/config";
+import type { IncomingMessage } from "node:http";
+import type { Duplex } from "node:stream";
+import {
+  AI_NOTICES,
+  errorHandler,
+  listenHost,
+  type AiNotice,
+  type Logger,
+  type RealtimeEnv,
+} from "@mirro/config";
 import type { Database } from "@mirro/database";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { Redis } from "ioredis";
@@ -16,24 +25,18 @@ export function createRealtimeServer(env: RealtimeEnv, db: Database, log: Logger
   const app = Fastify({ loggerInstance: log as FastifyBaseLogger, bodyLimit: 1024 * 1024 });
   app.setErrorHandler(errorHandler);
 
-  app.get("/health", async (_request, reply) => {
-    const database = await db.$queryRaw`SELECT 1`.then(
-      () => true,
-      () => false,
-    );
-    return reply.status(database ? 200 : 503).send({
-      status: database ? "ok" : "degraded",
-      service: "realtime",
-      database,
-      openBoards: hocuspocus.getDocumentsCount(),
-      connections: hocuspocus.getConnectionsCount(),
-      boardsWithUnsavedChanges: store.unsavedBoards,
-    });
-  });
+  // No query here, for the same reason as in the API's health check.
+  app.get("/health", () => ({
+    status: "ok",
+    service: "realtime",
+    openBoards: hocuspocus.getDocumentsCount(),
+    connections: hocuspocus.getConnectionsCount(),
+    boardsWithUnsavedChanges: store.unsavedBoards,
+  }));
   registerInternalApi(app, env, db, hocuspocus, service);
 
   const sockets = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
-  app.server.on("upgrade", (request, socket, head) => {
+  const handleUpgrade = (request: IncomingMessage, socket: Duplex, head: Buffer) => {
     const { pathname } = new URL(request.url ?? "/", "http://localhost");
     // Browsers always send Origin, so this stops other websites from using a visitor's
     // browser. Other clients can leave it out, and still need a valid token.
@@ -53,18 +56,19 @@ export function createRealtimeServer(env: RealtimeEnv, db: Database, log: Logger
       ws.on("close", (code, reason) => client.handleClose({ code, reason: reason.toString() }));
       ws.on("error", (err) => log.warn({ err }, "socket error"));
     });
-  });
+  };
+  app.server.on("upgrade", handleUpgrade);
 
   // The worker announces finished AI jobs here. Browsers also poll, so a missing Redis only
   // makes the result show up a little later.
   const redis = env.REDIS_URL ? new Redis(env.REDIS_URL, { maxRetriesPerRequest: null }) : null;
   redis?.on("error", (err) => log.warn({ err: err.message }, "redis unavailable"));
-  redis?.subscribe("mirro:ai-jobs").catch((err: unknown) => log.warn({ err }, "subscribe failed"));
+  redis?.subscribe(AI_NOTICES).catch((err: unknown) => log.warn({ err }, "subscribe failed"));
   redis?.on("message", (_channel, message) => {
     try {
-      const { boardId, jobId, status } = JSON.parse(message) as Record<string, string>;
+      const { boardId, jobId, status } = JSON.parse(message) as AiNotice;
       hocuspocus.documents
-        .get(boardId ?? "")
+        .get(boardId)
         ?.broadcastStateless(JSON.stringify({ type: "ai-job", jobId, status }));
     } catch (err) {
       log.warn({ err }, "ignored a malformed job notice");
@@ -76,7 +80,11 @@ export function createRealtimeServer(env: RealtimeEnv, db: Database, log: Logger
     hocuspocus,
     store,
     service,
-    listen: (port: number) => app.listen({ port, host: listenHost() }),
+    /** Takes a WebSocket that arrived at another server of the same process. */
+    handleUpgrade,
+    listen: (port: number, host: string = listenHost()) => app.listen({ port, host }),
+    /** Ends all live connections. Browsers come back by themselves. */
+    disconnect: () => sockets.clients.forEach((ws) => ws.terminate()),
     /** Closes connections and saves every open board before returning. */
     async close() {
       redis?.disconnect();

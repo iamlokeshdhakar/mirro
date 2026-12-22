@@ -2,3 +2,4 @@ pnpm-lock.yaml
 packages/database/src/generated
 .next
 apps/web/AGENTS.md
+dist

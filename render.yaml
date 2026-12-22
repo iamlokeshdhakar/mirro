@@ -1,0 +1,57 @@
+# The free deployment on Render: one web service with the API, the realtime service and the AI
+# worker in it, and a small Redis next to it. PostgreSQL is at Neon and the website at Vercel.
+# Step by step: docs/DEPLOYMENT.md
+#
+# Render reads this file when a Blueprint is made from the repository, and on every push after
+# that. Values with "sync: false" are typed into its dashboard and never come from here.
+services:
+  - type: web
+    name: mirro
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: infrastructure/docker/Dockerfile
+    dockerContext: .
+    # Only says that the process is up. It never asks the database, which would keep it awake.
+    healthCheckPath: /health
+    autoDeployTrigger: commit
+    envVars:
+      # Asked for when the Blueprint is created.
+      - key: DATABASE_URL
+        sync: false
+      - key: ALLOWED_ORIGINS # the address of the website
+        sync: false
+      - key: AI_API_KEY
+        sync: false
+      # Google's Gemini through its OpenAI-compatible address. Any other provider that speaks
+      # this API works too: see docs/DEPLOYMENT.md.
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: AI_MODEL
+        value: gemini-3.5-flash
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: INTERNAL_API_SECRET
+        generateValue: true
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: mirro-redis
+          property: connectionString
+      - key: ENABLE_EVAL_API
+        value: "true"
+      - key: DATABASE_POOL_SIZE
+        value: "5"
+      # A visitor's request passes the website's host and Render's own proxy.
+      - key: TRUST_PROXY_HOPS
+        value: "2"
+
+  # Keeps nothing on disk. It only delivers AI jobs, and their record is in PostgreSQL.
+  - type: keyvalue
+    name: mirro-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction # the job queue needs this
+    ipAllowList: [] # only reachable from the service above

@@ -7,3 +7,4 @@ apps/web
 tests
 docs
 packages/database/src/generated
+**/dist

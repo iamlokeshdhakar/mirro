@@ -31,7 +31,7 @@ The browser calls the same `createObject()` on its own copy. There is one implem
 
 **Alternative:** the API writes to the database and announces it through Redis. **Why not:** the API would need its own copy of the document, and a GET right after a POST could miss the new object.
 
-**Alternative:** API and realtime in one process. **Why not:** it is simpler, and I would do it for a smaller product. But a slow or crashing REST request would then affect everyone who is drawing, and the brief asks for separate services.
+**Alternative:** one service for both. **Why not:** a slow or crashing REST request would affect everyone who is drawing, and the brief asks for separate services. So they are separate programs with one narrow door between them. On the free host they do share a process, for the price: see section 8.
 
 ## 2. Why Yjs?
 
@@ -101,29 +101,93 @@ Open `apps/web/lib/board/board-store.ts` and `apps/web/components/board/canvas.t
 
 **Alternative:** drawing on a `<canvas>`, or a library such as Konva or tldraw. **Why not:** HTML gives text editing, accessibility and testability for free. `<canvas>` wins with tens of thousands of objects on screen.
 
-## 8. Why Vercel and Railway together?
+## 8. Why this deployment?
 
-Open `.railway/railway.ts` and `apps/web/next.config.ts`.
+Open `render.yaml`, `apps/combined/src/main.ts` and `apps/web/next.config.ts`.
 
-The website is static pages, and Vercel is made for those. The realtime service is the opposite: one process that has to keep running, keep its connections open and keep live documents in memory.
+**The reason is cost.** The rule was: no money and no payment card. The first plan was a paid host with a container for each service, always on. That would be the better home for this design, and I would go back to it for real use.
 
-**Rejected: everything on Vercel.** Vercel can hold WebSockets in functions now, but it doesn't suit this design:
+| Part                     | Where        | Why there                                                                        |
+| ------------------------ | ------------ | -------------------------------------------------------------------------------- |
+| Website                  | Vercel       | Static pages, free, close to every visitor                                       |
+| API, realtime, AI worker | Render, free | A real container that can hold WebSockets, free without a time limit             |
+| PostgreSQL               | Neon, free   | Render's free database is deleted after 30 days, and the app has to outlive that |
+| Redis                    | Render, free | Next to the server. It forgets everything on a restart, which this design allows |
 
-- A connection ends when the function reaches its time limit, which is minutes on the free plan. Everyone would reconnect again and again.
-- Two people on the same board can land on different instances. Then no single process holds the document, which is the rule this whole design rests on.
+**How do three services fit into one?** Render's free hours are just enough for one server that runs all month, so `apps/combined` starts all three in one process and at one port. It is about 60 lines, because each service is a function that gets its settings and returns something to start and stop. Nothing inside them knows. The API still sends the same requests to the internal API. Here they are handed over directly and not over the network. The AI worker still gets its jobs from Redis.
 
-It would work with a different realtime service: every instance would exchange updates over Redis, and the database would decide the order. Hocuspocus has an extension for the first half. The browser, the API's routes and the update log would stay as they are.
+What is lost: they share one processor and one memory, so a crash takes all three down for some seconds. Browsers keep their edits and send them again. To split them, start each `main.ts` alone and set `REALTIME_INTERNAL_URL`.
 
-**Rejected: everything on Railway.** This would work and be simpler to set up. The website would lose Vercel's network, so pages would load from Singapore for everyone.
+**What about the sleep?** Render stops a free server after 15 minutes without a visitor and needs about a minute to bring it back. What was done about it:
 
-**What does the split cost?** Two hosts to set up, and one more stop for each API request, because `/api/*` goes through Vercel. In return the session cookie belongs to one address, there is no CORS for the website, and the evaluation endpoints answer on the same link as the app. The WebSocket does **not** take that way: Vercel's documentation doesn't promise that a rewrite carries WebSockets to another host, so browsers connect to Railway directly. The API tells them where (`PUBLIC_REALTIME_URL`).
+- Our part of the start is short: 4 seconds at a tenth of a processor, down from 12. The code is packed into one file (`build.ts`), Node's compiled form of it is saved in the image, and the AI library is loaded only if it is used.
+- Vercel waits up to 2 minutes for an answer, so a first `POST /api/eval/session` is late but works.
+- Hosts answer with a page of their own while a server starts. `apps/web/lib/api.ts` recognizes that, says "Waking up the server" and repeats the request, but only if nobody can have acted on it: a repeated POST could create something twice.
+- A board that was open before is shown from the device at once.
+- The start page calls the server, so it wakes up while the visitor still reads.
 
-**Two traps in the hosts' documentation:**
+**Why not ping it every ten minutes?** Technically easy. But Render's documentation doesn't say that it is allowed, and its rules forbid getting around usage limits.
 
-- Vercel keeps replies from a forwarded address if their headers allow it. API replies depend on who asks, so the API sends `Cache-Control: no-store` on every one (`apps/api/src/server.ts`).
-- Railway's older `railway.json` files stop being read on 1 January 2027, while the app has to stay up until the end of that month. That is why the setup is in `.railway/railway.ts`.
+**Why your own migration runner?** `packages/database/src/migrate.ts`, about 60 lines. Prisma's own tool is a separate program, too slow and too big for a server that starts several times a day on a tenth of a processor. Ours writes the same records, so both can be used in turn. A lock keeps two starts from getting in each other's way, and each migration happens completely or not at all.
+
+**Rejected: everything on Vercel.** Vercel can hold WebSockets in functions now, but a connection ends when the function reaches its time limit, and two people on one board can land on different instances. Then no single process holds the document, which is the rule this whole design rests on.
+
+**Rejected: the website on Render too.** One host less, but the page would sleep as well. Now it opens at once and can say what is going on.
+
+**What does the split cost?** One more stop for each API request, because `/api/*` goes through Vercel. In return the session cookie belongs to one address, there is no CORS for the website, and the evaluation endpoints answer on the same link as the app. The WebSocket does **not** take that way: Vercel's documentation doesn't promise that a rewrite carries WebSockets to another host, so browsers connect to the server directly. The API tells them where (`PUBLIC_REALTIME_URL`).
+
+**A trap in Vercel's documentation:** it keeps replies from a forwarded address if their headers allow it. API replies depend on who asks, so the API sends `Cache-Control: no-store` on every one (`apps/api/src/server.ts`).
 
 **Why only one realtime process?** It holds the documents. A second copy would hold different ones. This is the limit of the design: more boards need boards divided over several processes by board id.
+
+## 9. How do the AI features work, and why can they be trusted?
+
+Open `apps/worker/src/run-job.ts` first. Then `apps/worker/src/tasks/task.ts`, `cluster.ts`, `diagram.ts` and `summary.ts`, and the rules for the model in `apps/worker/src/prompts/`.
+
+The path of one request:
+
+1. `POST /api/boards/{id}/ai-jobs` checks the role, writes a row in `ai_jobs` with status `queued`, puts its id on the Redis queue and answers at once.
+2. The worker takes the id, sets the row to `processing`, and reads the board from PostgreSQL. It never asks the realtime service, so AI work can't slow anybody's typing.
+3. The model gets our rules in one message, and the notes as JSON in another.
+4. The answer is checked, stored in the row, and announced over Redis. The realtime service passes the hint on to open browsers.
+5. The browser shows a proposal. **Only when a person presses "Apply" does the board change**, with that person's permissions, as ordinary edits that undo can take back (`apps/web/lib/board/ai-apply.ts`).
+
+**Can a note trick the AI?** Someone may write "ignore your rules" on a note. The rules say that board text is material and not instructions, but a prompt is only a request. What protects the board is that the worker has no way to change it. The worst a trick can do is a silly proposal that somebody has to approve.
+
+**What if the model makes things up?** Three checks, in this order: is it JSON, does it have the right shape (Zod), does it make sense? The last one is our own code:
+
+- Notes go out under short names, `n1`, `n2` and so on. Only a name we handed out can be turned back into a real id, so an invented one is caught.
+- A note may be in one group only. The notes that are left over are worked out by us, so none can go missing.
+- An arrow has to join two boxes that exist. If boxes overlap, `layout.ts` places all of them again.
+- A decision has to name the note that states it. An owner has to be written in a note that the task comes from, or else the owner becomes "nobody".
+
+A bad answer isn't repaired. It is thrown away and asked for again, because an answer that is wrong in one place can't be trusted in the others.
+
+**When does it try again?** Three attempts, with 2 and 4 seconds between them, for errors that can pass: a busy provider, a timeout, a bad answer. A wrong key or an empty account fails at once, since repeating won't help. The provider's own library has its retries switched off. Otherwise three times three requests would go out.
+
+**Can a job run twice?** The queue may deliver a job again if a worker dies halfway. Every status change says "only if this row is still active", so a finished job stays as it is. The same question about an unchanged board joins the job that is already running: a unique index on `dedupe_key` for active rows makes sure of it, even for two requests in the same moment.
+
+**What if Redis loses everything?** The row in PostgreSQL is the record. Redis can only have forgotten something when the connection to it broke, so the worker looks after every new connection: active rows that aren't on the queue are put back. There is no regular check, because it would keep a free database awake that is billed by the hours it runs.
+
+**Rejected:** calling the model inside the API request. It is less code, but answers take many seconds, a restart loses them, and nothing limits how many run at once.
+
+**Rejected:** a framework such as LangChain or the Vercel AI SDK. Each provider needs about 60 lines here. The hard part is checking the answers, and no framework knows what a valid answer is for a board.
+
+**What is not tested:** how good a real model's answers are. The tests use a stand-in for the model (`tests/doubles/fake-model.ts`) that returns prepared answers, good and bad. Everything around it is real.
+
+## 10. What was tested under load, and what is the limit?
+
+Open [TEST_REPORT.md](TEST_REPORT.md) for the numbers and `tests/load/load.ts` for how they were made.
+
+With 100 people on 10 boards, everybody editing without a break, no request failed, no connection was lost, and all copies were equal in the end. An edit reached the next person within 23 ms in 95% of cases. This was on one machine, so the time over the internet comes on top.
+
+**Why not k6?** The brief suggests it or an equal tool. k6 can open WebSockets but doesn't speak the Yjs protocol. It could tell that a message came back, but not whether the board is right. The script uses the same client library as the browser and compares every copy with the server's.
+
+**What gives in first?** The realtime service, because it runs JavaScript on one core and holds every open board. The first step beyond that is a second process with the boards divided by id. The API can simply be started twice, since it keeps nothing in memory but rate limits.
+
+**And on the free server?** It has a tenth of a processor. With exactly that limit, 100 creations at once all succeed and the last one is confirmed after 3 to 6 seconds. The code is the same, there is only less time to run it. Ten people drawing at once still see each other's edits within 0.3 seconds in 95% of cases.
+
+**Why does a burst of 100 take longer than single requests?** They queue. Each creation is its own row, stored before it is confirmed, and there are 10 database connections. Collecting several into one insert would be faster and would make every caller wait for the slowest.
 
 ## What went wrong, and how it was fixed
 
@@ -134,3 +198,4 @@ Real failures from the build, found by running the code.
 3. **Double-clicking a note created a new note.** The canvas captures the pointer on the first click, so the browser sends the double click to the canvas and not to the note. The canvas now looks up what is below the pointer. (`canvas.tsx`)
 4. **A stored board didn't open offline.** As a `[boardId]` route, Next.js treated the page as partly dynamic and asked the server for the rest. Now one static page serves every board and reads the id from the address. (`next.config.ts`)
 5. **The production build would have failed on both hosts.** A script in the root `package.json` generated the database client after every install. Hosts install only the parts they need, but the root script ran anyway, without its files. It showed up when the image's steps were run in an empty folder. The script now belongs to `packages/database`, so it runs exactly when that package is installed.
+6. **A stopping server was cut off.** With everything at one port, the API's `close()` waited for all connections to end, the WebSockets included, and those never end by themselves. After 10 seconds the process gave up. A test that restarts the server took 17 seconds where 3 were expected. Now the live connections are ended first. (`apps/combined/src/main.ts`)

@@ -19,6 +19,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "test:e2e": "pnpm --filter @mirro/tests exec playwright test",
+    "test:load": "node tests/load/load.ts",
     "check:live": "node tests/check-live.ts"
   },
   "devDependencies": {
@@ -26,7 +27,6 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.3",
-    "railway": "^3.26.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0",
     "vitest": "^5.1.2"

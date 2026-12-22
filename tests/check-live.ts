@@ -75,6 +75,19 @@ async function join(url: string, board: string, token: string) {
 console.log(`Checking ${site}\n`);
 check((await fetch(site)).status === 200, "the website opens");
 
+// A server on a free plan sleeps when nobody uses it, and the first request wakes it.
+const asked = Date.now();
+while (Date.now() - asked < 180_000) {
+  const response = await fetch(`${site}/api/health`, { signal: AbortSignal.timeout(130_000) });
+  if (response.headers.get("content-type")?.includes("json")) break;
+  await response.body?.cancel();
+  await new Promise((resolve) => setTimeout(resolve, 3_000));
+}
+const waited = Date.now() - asked;
+console.log(
+  waited > 5_000 ? `        (the server took ${Math.round(waited / 1000)} s to wake up)` : "",
+);
+
 const health = await call("GET", "/api/health");
 check(health.status === 200 && health.body.database === true, "the API reaches the database");
 check(health.body.redis === true, "the API reaches Redis");

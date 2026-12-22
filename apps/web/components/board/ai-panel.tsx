@@ -143,7 +143,11 @@ function Requests({
       ? chosenNotes
       : objects.filter((o) => o.type === "sticky" && o.text.trim());
   const scope =
-    chosenNotes.length > 0 ? `${notes.length} selected notes` : `all ${notes.length} notes`;
+    chosenNotes.length === 0
+      ? `all ${notes.length} notes`
+      : chosenNotes.length === 1
+        ? "the selected note"
+        : `the ${notes.length} selected notes`;
   const objectIds = chosenNotes.map((o) => o.id);
 
   const send = async (input: Parameters<typeof onRequest>[0]) => {
@@ -171,7 +175,9 @@ function Requests({
         title="Group related notes"
         text={
           notes.length < 2
-            ? "Add at least two notes with text first."
+            ? chosenNotes.length === 1
+              ? "Select at least two notes, or none to use the whole board."
+              : "Add at least two notes with text first."
             : `Finds themes in ${scope}. You check the groups before anything moves.`
         }
       >
@@ -203,7 +209,7 @@ function Requests({
         title="Draw a diagram"
         text={
           chosenNotes.length > 0
-            ? `From your description, the ${scope}, or both.`
+            ? `From your description, ${scope}, or both.`
             : "Describe a system or a process, or select some notes."
         }
       >

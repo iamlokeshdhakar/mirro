@@ -20,7 +20,7 @@ const common = {
 
 export const apiEnv = z.object({
   ...common,
-  // Hosts such as Render and Railway say which port to use through PORT.
+  // Hosts say which port to use through PORT.
   PORT: port.default(4000),
   REDIS_URL: z.url(),
   AUTH_SECRET: secret,
@@ -56,25 +56,24 @@ export const realtimeEnv = z.object({
   DOCUMENT_IDLE_MS: z.coerce.number().int().min(0).default(60_000),
 });
 
-export const workerEnv = z
-  .object({
-    ...common,
-    /** Only used for the health check. */
-    PORT: port.default(4002),
-    REDIS_URL: z.url(),
-    AI_PROVIDER: z.enum(["openai", "anthropic", "none"]).default("none"),
-    AI_API_KEY: z.string().optional(),
-    AI_MODEL: z.string().optional(),
-    /** Any OpenAI-compatible endpoint works with AI_PROVIDER=openai. */
-    AI_BASE_URL: z.url().optional(),
-    AI_TIMEOUT_MS: count.default(60_000),
-    AI_MAX_OUTPUT_TOKENS: count.default(8_000),
-    AI_CONCURRENCY: count.default(2),
-  })
-  .refine((v) => v.AI_PROVIDER === "none" || (v.AI_API_KEY && v.AI_MODEL), {
-    message: "AI_API_KEY and AI_MODEL are required when AI_PROVIDER is set",
-    path: ["AI_API_KEY"],
-  });
+export const workerEnv = z.object({
+  ...common,
+  /** Only used for the health check. */
+  PORT: port.default(4002),
+  REDIS_URL: z.url(),
+  /** Without a key and a model it counts as none. Boards must not go down with the AI. */
+  AI_PROVIDER: z.enum(["openai", "anthropic", "none"]).default("none"),
+  AI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().optional(),
+  /** Any endpoint that speaks OpenAI's or Anthropic's API. Unset means their own. */
+  AI_BASE_URL: z.url().optional(),
+  AI_TIMEOUT_MS: count.default(120_000),
+  /** Models that think first count that as output too, so this has to leave room. */
+  AI_MAX_OUTPUT_TOKENS: count.default(16_000),
+  /** Jobs at the same time, and at most this many started a minute, over all users. */
+  AI_CONCURRENCY: count.default(2),
+  AI_JOBS_PER_MINUTE: count.default(20),
+});
 
 export type ApiEnv = z.infer<typeof apiEnv>;
 export type RealtimeEnv = z.infer<typeof realtimeEnv>;

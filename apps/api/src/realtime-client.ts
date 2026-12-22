@@ -19,6 +19,12 @@ const NEVER_CONNECTED = new Set([
   "UND_ERR_CONNECT_TIMEOUT",
 ]);
 
+/** Carries one request to the realtime service. Normally over the network. */
+export type Send = (
+  url: string,
+  init: { method: string; headers: Record<string, string>; body?: string; signal: AbortSignal },
+) => Promise<Response>;
+
 /**
  * How the API reaches a board's document. The API never opens documents itself: the
  * realtime service is the only process that holds them.
@@ -27,9 +33,12 @@ export class RealtimeClient {
   private readonly baseUrl: string;
   private readonly secret: string;
 
-  constructor(baseUrl: string, secret: string) {
+  private readonly send: Send;
+
+  constructor(baseUrl: string, secret: string, send: Send = fetch) {
     this.baseUrl = baseUrl.replace(/\/$/, "");
     this.secret = secret;
+    this.send = send;
   }
 
   async getObjects(boardId: string): Promise<BoardObject[]> {
@@ -99,7 +108,7 @@ export class RealtimeClient {
   private async connect(method: string, path: string, body: unknown): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await fetch(`${this.baseUrl}/internal${path}`, {
+        return await this.send(`${this.baseUrl}/internal${path}`, {
           method,
           headers: {
             "x-internal-secret": this.secret,

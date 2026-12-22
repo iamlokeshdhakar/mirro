@@ -1,129 +1,160 @@
 # Deployment
 
-The website runs on Vercel. Everything that has to stay running is on Railway: the API, the realtime service, PostgreSQL and Redis. [Why two hosts](WALKTHROUGH.md#8-why-vercel-and-railway-together) is in the walkthrough.
+Four free accounts, no payment card, about five forms to fill in. Everything happens in the browser.
 
 ```
-Browser ── https ──> Vercel (website) ── /api/* ──> Railway: api ──┐ private network
-   │                                                               v
-   └────────── wss ──────────────────────> Railway: realtime ──> PostgreSQL, Redis
+Browser ── https ──> Vercel: website ── /api/* ──> Render: one small server ──> Neon: PostgreSQL
+   │                                                API + realtime + AI worker ─> Render: Redis
+   └────────────── wss (live edits) ──────────────────────^        └──> AI provider
 ```
 
-> **State of this guide.** The image's build steps and start commands were run in a clean folder, and `pnpm check:live` passed against the result. `.railway/railway.ts` passes the type check of Railway's own package. It has not been applied to a Railway account, `docker build` and `prisma migrate deploy` have not been run, and nothing is live yet.
+> **State of this guide.** The server's build steps and start were run in empty folders on a computer, with an empty database, and with the processor and memory limited to what Render's free plan gives. `docker build` itself and every step in the hosts' dashboards are **untested**, and nothing is live yet. Button names are from the hosts' documentation of December 2026.
 
-## What you need
+**If a site asks for a payment card, stop there and don't enter one.** None of these plans needs one according to their pages. Render's support has said in its forum that it may still ask some accounts for a card to check who they are. See [If Render asks for a card](#if-render-asks-for-a-card).
 
-- A **Railway** account on a paid plan. The services must run without a break until the end of January. Prices are on Railway's site: compute is billed by use, idle time included.
-- A **Vercel** account. The free Hobby plan is enough for the website.
-- The code on GitHub, and both hosts' GitHub apps allowed to read the repository. Only the repository's owner can allow that.
-- On your computer: Node 22.18 or newer, pnpm 10 and the Railway CLI (`npm install --global @railway/cli`).
+Keep a note open while you work. You will collect three values: the **database address**, the **AI key** and the **server address**. The first two are secrets. Paste them only into the fields named below, never into a file, a chat or GitHub.
 
-## 1. Railway
+## 1. Code on GitHub
 
-`.railway/railway.ts` describes both services, both databases, all variables, health checks and the migration step. Run these in the repository:
+The repository has to be public for the evaluation. On GitHub, open **Settings**, scroll to the bottom and check that the visibility says "public".
+
+## 2. Database: Neon
+
+1. Sign up at [neon.com](https://neon.com) with GitHub or Google.
+2. Create a project. Name: `mirro`. Region: **AWS Asia Pacific (Singapore)**, so it is next to the server.
+3. Press **Connect**. Switch **Connection pooling** off, then copy the text that starts with `postgresql://`. This is your **database address**.
+
+There is nothing to set up inside. The server creates its tables when it starts.
+
+## 3. AI key: Google AI Studio
+
+Skip this if you want to do it later. Everything else works without it.
+
+1. Open [aistudio.google.com](https://aistudio.google.com), sign in, and go to **API Keys**.
+2. Press **Create API key** and copy it. This is your **AI key**.
+
+Leave billing off, then nothing can cost money. In exchange, Google may use what is sent on the free plan to improve its products, so don't put anything confidential on a board you use the AI on. [Other providers](#another-ai-provider) work too.
+
+## 4. Server: Render
+
+1. Sign up at [render.com](https://render.com) with GitHub.
+2. Press **New**, then **Blueprint**. Press **Connect** next to the repository. If it isn't in the list, Render first has to be allowed to see it: follow its link to GitHub.
+3. Name: `mirro`. Branch: `main`. Render finds `render.yaml` and lists what it will create: a web service `mirro` and a Key Value `mirro-redis`. Both have to say **Free**.
+4. It asks for three values:
+
+   | Field             | What to enter                                        |
+   | ----------------- | ---------------------------------------------------- |
+   | `DATABASE_URL`    | the database address from step 2                     |
+   | `ALLOWED_ORIGINS` | `http://localhost:3000` for now, step 6 corrects it  |
+   | `AI_API_KEY`      | the AI key from step 3. Without one, leave it empty. |
+
+5. Press **Deploy Blueprint**. Open the service `mirro` and wait until it says **Live**. The first time it builds everything and takes longer.
+6. At the top is an address such as `https://mirro-ab12.onrender.com`. This is your **server address**. Open it with `/api/health` at the end. You should see `"database":true` and `"redis":true`.
+
+## 5. Website: Vercel
+
+1. Sign up at [vercel.com](https://vercel.com) with GitHub and choose the **Hobby** plan.
+2. Press **Add New**, then **Project**, and **Import** next to the repository.
+3. Next to **Root Directory** press **Edit** and choose `apps/web`.
+4. Under **Environment Variables** add one. Name: `API_URL`. Value: your server address, without a slash at the end.
+5. Press **Deploy**. Afterwards, copy the address under **Domains**, such as `https://mirro-xyz.vercel.app`. Not the longer one with random letters: that one asks visitors to log in. **This is your live link.**
+
+## 6. Let the website in
+
+The server only talks to the website it knows.
+
+1. On Render, open `mirro`, then **Environment**.
+2. Change `ALLOWED_ORIGINS` to your live link, without a slash at the end, and save with a deploy.
+
+## 7. Check it
+
+1. Open the live link, press **Get started**, then **Continue as a guest**. The board's top bar should say **Synced**.
+2. Open the same board in a second window and move a note. It should move in both.
+3. Press **Group notes** in the AI panel. The automated tests use a stand-in for the model, so this is the first time a real one answers.
+
+With Node and pnpm on your computer, this repeats what the evaluator does, 100 creations at the same moment included:
 
 ```bash
 pnpm install
-railway login
-railway init --name mirro
-railway config plan
-railway config apply
+pnpm check:live https://your-live-link.vercel.app
 ```
 
-`plan` only shows what would be created. `apply` creates it and asks first.
+## What free means here
 
-Then give both services a public address. The API prints the address you need for Vercel.
+- **The server sleeps** after 15 minutes without a visitor, and Render needs about a minute to start it again. The first request in that time waits and then works: Vercel holds it for up to 2 minutes. Someone who opens the website sees "Waking up the server". A board that is open keeps it awake.
+- **It is small:** a tenth of a processor. 100 creations at the same moment all arrive, the last one after 3 to 6 seconds. [Measured](TEST_REPORT.md#on-a-tenth-of-a-processor).
+- **Render** gives 750 hours a month, which is one server all month long. Don't add a second free web service to the same account.
+- **Neon** gives 100 compute hours a month, which is about 400 hours of its smallest size. The database falls asleep after 5 minutes without a request, and Mirro asks it nothing while nobody works.
+- **Redis** keeps nothing when it restarts. No board is affected. An AI request that was waiting is put back on the queue.
+- **Without a card**, each of these stops at its limit instead of charging. Render stops services until the end of the month when the traffic is used up.
 
-```bash
-railway domain --service realtime --port 4001
-railway domain --service api --port 4000
-railway redeploy --service api
-```
+**Keeping it awake with regular pings is not set up.** Render's documentation doesn't say whether that is allowed, and its rules forbid getting around usage limits. Ask Render's support before doing it. To make sure that it is awake for a meeting, open the live link a few minutes earlier.
 
-The redeploy is needed because the API tells browsers where the realtime service is, and that address didn't exist before. Its very first deployment fails with `PUBLIC_REALTIME_URL: Invalid URL`. That is expected.
+## If Render asks for a card
 
-Check it: `https://<api address>/health` should show `"database": true` and `"redis": true`.
+First try without the Blueprint, because Render's guide to its free plan describes this way:
 
-## 2. Vercel
+1. **New**, **Key Value**. Name `mirro-redis`, region Singapore, **Maxmemory Policy** `noeviction`, plan **Free**. Copy its **Internal URL**.
+2. **New**, **Web Service**, choose the repository. Language **Docker**, branch `main`, region Singapore, plan **Free**. Under **Advanced**: Dockerfile path `infrastructure/docker/Dockerfile`, health check path `/health`.
+3. Add these environment variables:
 
-Import the repository and set two things before the first deployment:
+   | Name                                    | Value                                                      |
+   | --------------------------------------- | ---------------------------------------------------------- |
+   | `DATABASE_URL`                          | the database address from step 2                           |
+   | `REDIS_URL`                             | the Internal URL from above                                |
+   | `ALLOWED_ORIGINS`                       | `http://localhost:3000`, corrected in step 6               |
+   | `AUTH_SECRET` and `INTERNAL_API_SECRET` | press **Generate** for each, so they differ                |
+   | `ENABLE_EVAL_API`                       | `true`                                                     |
+   | `DATABASE_POOL_SIZE`                    | `5`                                                        |
+   | `TRUST_PROXY_HOPS`                      | `2`                                                        |
+   | `AI_PROVIDER`                           | `openai`                                                   |
+   | `AI_BASE_URL`                           | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+   | `AI_MODEL`                              | `gemini-3.5-flash`                                         |
+   | `AI_API_KEY`                            | the AI key from step 3                                     |
 
-| Setting              | Value                                                                       |
-| -------------------- | --------------------------------------------------------------------------- |
-| Root Directory       | `apps/web`                                                                  |
-| Environment variable | `API_URL` = `https://<api address>` from step 1, without a slash at the end |
+If it still asks for a card, stop. The server is an ordinary Docker image and can run at another host.
 
-`apps/web/vercel.json` holds the install and build commands. `API_URL` is read while the site is built, so a later change needs a new deployment.
+## Another AI provider
 
-## 3. Let the website in
+Any provider that offers OpenAI's API with structured output works. On Render, open `mirro`, then **Environment**. Both plans below were free in December 2026.
 
-Only the website's own address may use the API and the live connection. Put the production address in `.railway/railway.ts`:
+| Variable               | Google Gemini                                              | Groq                             |
+| ---------------------- | ---------------------------------------------------------- | -------------------------------- |
+| `AI_PROVIDER`          | `openai`                                                   | `openai`                         |
+| `AI_BASE_URL`          | `https://generativelanguage.googleapis.com/v1beta/openai/` | `https://api.groq.com/openai/v1` |
+| `AI_MODEL`             | `gemini-3.5-flash`                                         | `openai/gpt-oss-120b`            |
+| `AI_MAX_OUTPUT_TOKENS` | leave it out                                               | `4000`                           |
 
-```ts
-const WEB_URL = "https://your-app.vercel.app";
-```
-
-Commit it, then run `railway config apply` again. Use the project's production address, not the longer address of a single deployment: Vercel asks for a login on those.
-
-## 4. Check it
-
-```bash
-pnpm check:live https://your-app.vercel.app
-```
-
-This opens its own evaluation board and checks what the evaluator checks: the session endpoint, 100 creations at the same moment by two people, live updates, storage and roles. The browser tests can run against the live link too:
-
-```bash
-E2E_BASE_URL=https://your-app.vercel.app pnpm test:e2e
-```
-
-One thing to look at by hand: open the API's logs on Railway and find `remoteAddress` of a request. It should be your own address, not one of Vercel's. If it is Vercel's, change `TRUST_PROXY_HOPS`. It decides whose requests are counted together by the rate limit for people who aren't signed in.
-
-## Variables
-
-`.railway/railway.ts` sets all of these. The table is for checking, or for setting the services up by hand in Railway's dashboard.
-
-| Variable                | api                                                | realtime                       | What it is                                                          |
-| ----------------------- | -------------------------------------------------- | ------------------------------ | ------------------------------------------------------------------- |
-| `NODE_ENV`              | `production`                                       | `production`                   | Turns on secure cookies                                             |
-| `PORT`                  | `4000`                                             | `4001`                         | Fixed, so the API knows where the realtime service is               |
-| `DATABASE_URL`          | `${{postgres.DATABASE_URL}}`                       | same                           | Private address of PostgreSQL                                       |
-| `REDIS_URL`             | `${{redis.REDIS_URL}}`                             | same                           | Private address of Redis                                            |
-| `ALLOWED_ORIGINS`       | the website's address                              | same                           | Who may use the API and the live connection                         |
-| `AUTH_SECRET`           | random, 64 characters                              | `${{api.AUTH_SECRET}}`         | Signs sign-in tokens. Must be the same in both.                     |
-| `INTERNAL_API_SECRET`   | random, 64 characters                              | `${{api.INTERNAL_API_SECRET}}` | Lets the API call the realtime service. Same in both.               |
-| `REALTIME_INTERNAL_URL` | `http://${{realtime.RAILWAY_PRIVATE_DOMAIN}}:4001` |                                | The realtime service on the private network                         |
-| `PUBLIC_REALTIME_URL`   | `wss://${{realtime.RAILWAY_PUBLIC_DOMAIN}}/collab` |                                | What browsers connect to                                            |
-| `ENABLE_EVAL_API`       | `true`                                             |                                | **Turns on `POST /api/eval/session`.** Without it, evaluation fails |
-| `TRUST_PROXY_HOPS`      | `2`                                                |                                | Proxies in front of the API: Vercel's and Railway's                 |
-
-All other variables have working defaults: see [.env.example](../.env.example).
-
-By hand, each service also needs these settings:
-
-| Setting            | api                                | realtime                           |
-| ------------------ | ---------------------------------- | ---------------------------------- |
-| Dockerfile path    | `infrastructure/docker/Dockerfile` | `infrastructure/docker/Dockerfile` |
-| Start command      | `node apps/api/src/main.ts`        | `node apps/realtime/src/main.ts`   |
-| Pre-deploy command | see below                          | none                               |
-| Health check path  | `/health`                          | `/health`                          |
-| Replicas           | 1                                  | 1, never more                      |
-
-```bash
-node packages/database/node_modules/prisma/build/index.js migrate deploy --config packages/database/prisma.config.ts
-```
+Groq's page names 10 requests a minute, 100 a day and 8,000 tokens a minute for that model. Google shows its limits only in AI Studio. When a limit is reached, Mirro tries again twice and then says so. For Anthropic's API set `AI_PROVIDER` to `anthropic` and leave `AI_BASE_URL` out.
 
 ## When a new version goes out
 
-- **Migrations** run before the new API version starts. If one fails, the old version keeps running.
-- **The realtime service** saves every open board when Railway asks it to stop, then the new copy loads them. Browsers show "Reconnecting", keep accepting edits, and send them once they are back.
-- **Backups:** turn on daily backups for the PostgreSQL volume in Railway's dashboard. Restoring one has not been tried.
+Push to `main`. Render and Vercel both build it by themselves.
+
+- **The database** is updated when the new server starts, before it takes requests. If that fails, the old version keeps running.
+- **Open boards** are saved when the old server stops. Browsers show "Reconnecting", keep accepting edits, and send them when they are back.
+- **A new `API_URL`** on Vercel needs a new deployment there, because it is read while the site is built.
 
 ## If something doesn't work
 
-| What you see                                   | Likely cause                                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `Invalid environment configuration` in the log | The lines under it name each missing or wrong variable. Values are never printed.    |
-| The page opens but stays on "Connecting"       | `ALLOWED_ORIGINS` isn't exactly the website's address, or realtime has no domain     |
-| `403 bad_origin` when signing in               | Same: `ALLOWED_ORIGINS` on the API                                                   |
-| `404` on `/api/eval/session`                   | `ENABLE_EVAL_API` isn't `true`                                                       |
-| `/api/...` answers with a page, not JSON       | `API_URL` on Vercel is wrong or was set after the build. Correct it and deploy again |
+| What you see                                   | Likely cause                                                                                  |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Invalid environment configuration` in the log | The lines under it name each missing or wrong variable. Values are never printed.             |
+| The page opens but stays on "Connecting"       | `ALLOWED_ORIGINS` on Render isn't exactly the live link                                       |
+| `403 bad_origin` when signing in               | the same                                                                                      |
+| "The AI facilitator isn't set up"              | `AI_API_KEY` on Render is empty                                                               |
+| `404` on `/api/eval/session`                   | `ENABLE_EVAL_API` isn't `true`                                                                |
+| `/api/...` answers with a page, not JSON       | The server is starting, or `API_URL` on Vercel is wrong. After a correction, deploy it again. |
+| The build on Vercel doesn't find the project   | Root Directory isn't `apps/web`                                                               |
+
+## On a bigger host
+
+The same Dockerfile builds an image in which each service runs on its own: `docker build -f infrastructure/docker/Dockerfile --target services .`
+
+| Service  | Start command                    | Needs besides `DATABASE_URL` and `REDIS_URL`                                                                         |
+| -------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| API      | `node apps/api/src/main.ts`      | both secrets, `ALLOWED_ORIGINS`, `REALTIME_INTERNAL_URL` (private address), `PUBLIC_REALTIME_URL`, `ENABLE_EVAL_API` |
+| Realtime | `node apps/realtime/src/main.ts` | both secrets, `ALLOWED_ORIGINS`. **One copy only**, because it holds the boards.                                     |
+| Worker   | `node apps/worker/src/main.ts`   | the `AI_` variables. As many copies as you like.                                                                     |
+
+Before a new version starts, run `pnpm --filter @mirro/database migrate:deploy` once. That command is Prisma's own and hasn't been run yet. [.env.example](../.env.example) explains every variable.

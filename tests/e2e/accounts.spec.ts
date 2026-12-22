@@ -38,7 +38,7 @@ test("registers, creates a board, shares it by link and manages it", async ({ pa
   await page.getByRole("button", { name: "Delete board" }).click();
   await expect(page.getByRole("link", { name: "Launch plan" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Your account" }).click();
+  await page.getByRole("button", { name: /your account/i }).click();
   await page.getByRole("menuitem", { name: "Sign out" }).click();
   await page.waitForURL("/");
   await page.goto("/dashboard");

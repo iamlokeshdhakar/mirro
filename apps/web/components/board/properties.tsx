@@ -61,7 +61,7 @@ export function Properties() {
       role="toolbar"
       aria-label="Selection"
       className="absolute z-10 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl border bg-card p-1 shadow-md"
-      style={{ left: `clamp(min(50%, 15rem), ${middle}px, max(50%, calc(100% - 15rem)))`, top: y }}
+      style={{ left: `clamp(min(50%, 19rem), ${middle}px, max(50%, calc(100% - 15rem)))`, top: y }}
     >
       {all("sticky") && (
         <Swatches

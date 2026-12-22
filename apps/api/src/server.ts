@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import Fastify, { type FastifyBaseLogger } from "fastify";
 import { AiQueue } from "./ai-queue.ts";
 import { SESSION_COOKIE, type AppContext } from "./context.ts";
-import { RealtimeClient } from "./realtime-client.ts";
+import { RealtimeClient, type Send } from "./realtime-client.ts";
 import { aiRoutes } from "./routes/ai.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { boardRoutes } from "./routes/boards.ts";
@@ -16,11 +16,13 @@ import { evalRoutes } from "./routes/eval.ts";
 import { objectRoutes } from "./routes/objects.ts";
 import { workspaceRoutes } from "./routes/workspaces.ts";
 
-export async function createApiServer(env: ApiEnv, db: Database, log: Logger) {
+export type { Send };
+
+export async function createApiServer(env: ApiEnv, db: Database, log: Logger, toRealtime?: Send) {
   const ctx: AppContext = {
     env,
     db,
-    realtime: new RealtimeClient(env.REALTIME_INTERNAL_URL, env.INTERNAL_API_SECRET),
+    realtime: new RealtimeClient(env.REALTIME_INTERNAL_URL, env.INTERNAL_API_SECRET, toRealtime),
     aiQueue: new AiQueue(env.REDIS_URL, log),
   };
   const app = Fastify({
@@ -75,12 +77,13 @@ export async function createApiServer(env: ApiEnv, db: Database, log: Logger) {
     // Without Redis only the AI features stop, so the service still counts as healthy.
     return { status: database ? "ok" : "degraded", service: "api", database, redis };
   };
-  for (const path of ["/health", "/api/health"]) {
-    app.get(path, async (_request, reply) => {
-      const state = await health();
-      return reply.status(state.database ? 200 : 503).send(state);
-    });
-  }
+  app.get("/api/health", async (_request, reply) => {
+    const state = await health();
+    return reply.status(state.database ? 200 : 503).send(state);
+  });
+  // The host asks this every few seconds. It only says that the process answers: a query each
+  // time would keep a database awake that is meant to sleep while nobody uses it.
+  app.get("/health", () => ({ status: "ok", service: "api" }));
 
   authRoutes(app, ctx);
   workspaceRoutes(app, ctx);

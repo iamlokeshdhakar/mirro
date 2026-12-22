@@ -119,10 +119,11 @@ export function Dashboard() {
               trigger={
                 <button
                   type="button"
-                  aria-label="Your account"
                   className="flex w-full items-center gap-2 rounded-lg p-1.5 text-left text-sm hover:bg-muted"
                 >
+                  <span className="sr-only">Your account</span>
                   <span
+                    aria-hidden="true"
                     className="grid size-7 shrink-0 place-items-center rounded-full text-xs font-semibold text-white"
                     style={{ background: colorOf(user.id) }}
                   >
